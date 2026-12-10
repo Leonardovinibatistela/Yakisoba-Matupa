@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 import type { OrderRecord } from "./adminData";
-import { DELIVERY_KINDS, PAYMENT_KEYS, cardTotal, dayInputValue, daySales, leaderKey, parseDayValue, shiftDayValue, type DaySales, type DeliveryKind, type PaymentKey, type SalesCell } from "./financeiroMath";
+import { DELIVERY_KINDS, PAYMENT_KEYS, cardTotal, dayInputValue, daySales, leaderKey, parseDayValue, shiftDayValue, topTiedKeys, type DaySales, type DeliveryKind, type PaymentKey, type SalesCell } from "./financeiroMath";
 
 // "Ver um dia" do Financeiro: escolhe Hoje ou Ontem e mostra quanto foi
 // entrega x retirada e quanto entrou em Pix, dinheiro e cartão. Só mostra — não mexe em nenhum dado.
 
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const pctText = (value: number) => `${Math.round(value * 100)}%`;
+/** "Pix", "Pix e Dinheiro", "Pix, Dinheiro e Cartão". */
+const joinPt = (items: string[]) => (items.length <= 1 ? items.join("") : items.slice(0, -1).join(", ") + " e " + items[items.length - 1]);
 const KIND_LABELS: Record<DeliveryKind, string> = { entrega: "Entrega", retirada: "Retirada no local", semTipo: "Tipo não informado" };
 const PAY_LABELS: Record<PaymentKey, string> = { pix: "Pix", dinheiro: "Dinheiro", cartao: "Crédito", debito: "Débito", outro: "Sem forma informada" };
 
@@ -85,7 +87,7 @@ export default function DayBreakdownCard({ picker, aside }: { picker: DayPicker;
   const longDate = parsed ? parsed.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" }) : "";
   const title = longDate ? longDate.charAt(0).toUpperCase() + longDate.slice(1) : "Escolha um dia";
 
-  const orders = picker.loading ? null : picker.orders;
+  const orders = picker.loading || !parsed ? null : picker.orders;
   const sales = orders ? daySales(orders) : null;
   const card = sales ? cardTotal(sales.byPayment) : null;
   const kindLeader = sales ? leaderKey([{ key: "entrega" as const, cell: sales.byKind.entrega }, { key: "retirada" as const, cell: sales.byKind.retirada }]) : null;
@@ -94,11 +96,11 @@ export default function DayBreakdownCard({ picker, aside }: { picker: DayPicker;
   const payValueLeader = leaderKey(payEntries, "bruto");
   const payLabel = (key: "pix" | "dinheiro" | "cartao") => (key === "cartao" ? "Cartão (crédito + débito)" : PAY_LABELS[key]);
   const payCell = (key: "pix" | "dinheiro" | "cartao") => payEntries.find((entry) => entry.key === key)?.cell ?? { orders: 0, bruto: 0 };
-  const payLiveCount = payEntries.filter((entry) => entry.cell.orders > 0).length;
+  const payTied = topTiedKeys(payEntries);
 
   let body: ReactNode;
   if (!sales || !card) {
-    body = <p role="status" className="mt-4 text-sm text-white/50">Buscando os pedidos desse dia…</p>;
+    body = <p role="status" className="mt-4 text-sm text-white/50">{parsed ? "Buscando os pedidos desse dia…" : "Escolha Hoje ou Ontem pra ver o dia."}</p>;
   } else if (sales.total.orders === 0) {
     body = <p className="mt-4 rounded-xl border border-white/10 p-4 text-sm text-white/55">Nenhum pedido nesse dia.</p>;
   } else {
@@ -114,12 +116,12 @@ export default function DayBreakdownCard({ picker, aside }: { picker: DayPicker;
     ];
     const bothTypes = sales.byKind.entrega.orders > 0 && sales.byKind.retirada.orders > 0;
     body = (
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-4">
         <div className="min-w-0">
           <p className="text-sm text-white/70"><strong className="text-white">{total.orders}</strong> pedido{total.orders === 1 ? "" : "s"} · <strong className="text-white">{money(total.bruto)}</strong> em vendas · ticket médio <strong className="text-white">{money(total.bruto / total.orders)}</strong></p>
           <ul className="mt-2 space-y-1 text-sm text-white/70">
             {kindLeader ? <li>Mais pedidos por <strong className="text-white">{KIND_LABELS[kindLeader].toLowerCase()}</strong>: {sales.byKind[kindLeader].orders} de {total.orders} ({pctText(sales.byKind[kindLeader].orders / total.orders)}).</li> : bothTypes ? <li>Entrega e retirada empataram em número de pedidos.</li> : null}
-            {payLeader ? <li>Forma de pagamento com mais pedidos: <strong className="text-white">{payLabel(payLeader)}</strong> — {payCell(payLeader).orders} pedido{payCell(payLeader).orders === 1 ? "" : "s"}, {money(payCell(payLeader).bruto)}.</li> : payLiveCount > 1 ? <li>As formas de pagamento empataram em número de pedidos.</li> : null}
+            {payLeader ? <li>Forma de pagamento com mais pedidos: <strong className="text-white">{payLabel(payLeader)}</strong> — {payCell(payLeader).orders} pedido{payCell(payLeader).orders === 1 ? "" : "s"}, {money(payCell(payLeader).bruto)}.</li> : payTied.length > 1 ? <li>Empate em número de pedidos entre <strong className="text-white">{joinPt(payTied.map(payLabel))}</strong> ({payCell(payTied[0]).orders} cada).</li> : null}
             {payValueLeader && payValueLeader !== payLeader ? <li>Maior valor vendido em: <strong className="text-white">{payLabel(payValueLeader)}</strong> — {money(payCell(payValueLeader).bruto)}.</li> : null}
           </ul>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -129,7 +131,7 @@ export default function DayBreakdownCard({ picker, aside }: { picker: DayPicker;
           <CrossTable sales={sales} />
           <p className="mt-2 text-[11px] text-white/40">“Vendas” é o total do pedido, já com a taxa de entrega. “Mais pedidos” conta pedidos, não valor.</p>
         </div>
-        {aside}
+        {aside ? <div className="mt-4 max-w-md">{aside}</div> : null}
       </div>
     );
   }

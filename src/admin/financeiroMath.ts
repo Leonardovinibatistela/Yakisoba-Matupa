@@ -180,6 +180,15 @@ export function leaderKey<K extends string>(entries: { key: K; cell: SalesCell }
   return live[0].key;
 }
 
+/** Quem está empatado no TOPO (2 ou mais), na mesma medida e tolerância do leaderKey. Lista vazia se ninguém empatou no topo. */
+export function topTiedKeys<K extends string>(entries: { key: K; cell: SalesCell }[], metric: "orders" | "bruto" = "orders"): K[] {
+  const live = entries.filter((entry) => entry.cell.orders > 0);
+  if (live.length < 2) return [];
+  const best = Math.max(...live.map((entry) => entry.cell[metric]));
+  const tied = live.filter((entry) => Math.abs(entry.cell[metric] - best) < 0.005);
+  return tied.length > 1 ? tied.map((entry) => entry.key) : [];
+}
+
 const pad2 = (value: number) => String(value).padStart(2, "0");
 /** Data no formato do <input type="date"> ("2026-12-09"), no fuso do aparelho. */
 export const dayInputValue = (date: Date): string => date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate());
