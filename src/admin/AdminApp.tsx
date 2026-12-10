@@ -84,7 +84,7 @@ const PRINTER_USB_FOR_STAFF = true;
 const DRIVER_COPY_FOR_STAFF = true;
 // O quadro "Ver um dia" no topo do Financeiro (escolhe o dia e mostra entrega x retirada e Pix/dinheiro/cartão) nasce visível só pra quem cuida
 // do sistema. Pra liberar pra equipe da loja, troque pra true — só depois do OK do desenvolvedor.
-const FINANCEIRO_DAY_FOR_STAFF = false;
+const FINANCEIRO_DAY_FOR_STAFF = true; // liberado pra equipe em 10/12/2026, com o OK do desenvolvedor
 const DEVELOPER_TAB_IDS: AdminTab[] = [
   "backup",
   "importar",
