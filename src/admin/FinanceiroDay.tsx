@@ -46,7 +46,7 @@ function PayCard({ label, cell, totalOrders, leader }: { label: string; cell: Sa
         <p className="text-xs font-bold uppercase tracking-[.14em] text-white/60">{label}</p>
         {leader && <LeaderBadge />}
       </div>
-      <p className="mt-2 break-words font-display text-xl font-extrabold tabular-nums tracking-[-.02em]">{money(cell.bruto)}</p>
+      <p className="mt-2 break-words font-display text-lg font-extrabold tabular-nums tracking-[-.02em] sm:text-xl">{money(cell.bruto)}</p>
       <p className="mt-0.5 text-xs tabular-nums text-white/60">{ordersText(cell.orders)} · {pctText(share)}</p>
       <div className="mt-3"><ShareBar share={share} label={`${label}: parte dos pedidos do dia`} color={leader ? "bg-emerald-400" : "bg-[#ff7c50]"} /></div>
     </div>
@@ -134,8 +134,8 @@ export default function DayBreakdownCard({ picker, aside }: { picker: DayPicker;
   // Data no mesmo formato do campo ("2026-12-09") pra comparar com hoje e com o primeiro dia; "" se o campo estiver vazio ou inválido.
   const current = parsed ? dayInputValue(parsed) : "";
   const chips: [string, string][] = [["Hoje", today], ["Ontem", shiftDayValue(today, -1) ?? today]];
-  // Sem data válida, as setas partem de hoje: ‹ vai pra ontem e › fica travada.
-  const previousDay = shiftDayValue(current || today, -1);
+  // Sem data válida, as setas partem de hoje: ‹ vai pra ontem e › fica travada. Data futura digitada: ‹ volta pra hoje.
+  const previousDay = current > today ? today : shiftDayValue(current || today, -1);
   const nextDay = shiftDayValue(current || today, 1);
   const canGoBack = !!previousDay && (!current || current > FIRST_ORDER_DAY);
   const canGoForward = !!current && !!nextDay && current < today;
@@ -146,11 +146,12 @@ export default function DayBreakdownCard({ picker, aside }: { picker: DayPicker;
   const sales = orders ? daySales(orders) : null;
   const card = sales ? cardTotal(sales.byPayment) : null;
   const kindLeader = sales ? leaderKey([{ key: "entrega" as const, cell: sales.byKind.entrega }, { key: "retirada" as const, cell: sales.byKind.retirada }]) : null;
-  const payEntries: { key: "pix" | "dinheiro" | "cartao"; cell: SalesCell }[] = sales && card ? [{ key: "pix", cell: sales.byPayment.pix }, { key: "dinheiro", cell: sales.byPayment.dinheiro }, { key: "cartao", cell: card }] : [];
+  type PayEntryKey = "pix" | "dinheiro" | "cartao" | "outro";
+  const payEntries: { key: PayEntryKey; cell: SalesCell }[] = sales && card ? [{ key: "pix", cell: sales.byPayment.pix }, { key: "dinheiro", cell: sales.byPayment.dinheiro }, { key: "cartao", cell: card }, { key: "outro", cell: sales.byPayment.outro }] : [];
   const payLeader = leaderKey(payEntries);
   const payValueLeader = leaderKey(payEntries, "bruto");
-  const payLabel = (key: "pix" | "dinheiro" | "cartao") => (key === "cartao" ? "Cartão (crédito + débito)" : PAY_LABELS[key]);
-  const payCell = (key: "pix" | "dinheiro" | "cartao") => payEntries.find((entry) => entry.key === key)?.cell ?? { orders: 0, bruto: 0 };
+  const payLabel = (key: PayEntryKey) => (key === "cartao" ? "Cartão (crédito + débito)" : PAY_LABELS[key]);
+  const payCell = (key: PayEntryKey) => payEntries.find((entry) => entry.key === key)?.cell ?? { orders: 0, bruto: 0 };
   const payTied = topTiedKeys(payEntries);
 
   let body: ReactNode;
@@ -202,7 +203,7 @@ export default function DayBreakdownCard({ picker, aside }: { picker: DayPicker;
 
         <CrossList cross={sales.cross} byKind={sales.byKind} byPayment={sales.byPayment} />
 
-        <p className="text-[11px] text-white/40">“Vendas” é o total do pedido, já com a taxa de entrega. “Mais pedidos” conta pedidos, não valor.</p>
+        <p className="text-[11px] text-white/55">“Vendas” é o total do pedido, já com a taxa de entrega. “Mais pedidos” conta pedidos, não valor.</p>
         {aside ? <div className="max-w-md">{aside}</div> : null}
       </div>
     );
