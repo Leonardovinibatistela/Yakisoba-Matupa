@@ -126,6 +126,8 @@ export function paymentBreakdown(orders: OrderRecord[], rates: PaymentFeeRates):
 }
 
 export type DeliveryKind = "entrega" | "retirada" | "semTipo";
+export const DELIVERY_KINDS: DeliveryKind[] = ["entrega", "retirada", "semTipo"];
+export const deliveryKindOf = (order: OrderRecord): DeliveryKind => (order.deliveryType === "entrega" ? "entrega" : order.deliveryType === "retirada" ? "retirada" : "semTipo");
 export type DeliveryCounts = { orders: number; bruto: number };
 export type DeliverySplit = Record<DeliveryKind, DeliveryCounts>;
 
@@ -133,11 +135,69 @@ export type DeliverySplit = Record<DeliveryKind, DeliveryCounts>;
 export function deliverySplit(orders: OrderRecord[]): DeliverySplit {
   const split: DeliverySplit = { entrega: { orders: 0, bruto: 0 }, retirada: { orders: 0, bruto: 0 }, semTipo: { orders: 0, bruto: 0 } };
   orders.forEach((order) => {
-    const kind: DeliveryKind = order.deliveryType === "entrega" ? "entrega" : order.deliveryType === "retirada" ? "retirada" : "semTipo";
+    const kind = deliveryKindOf(order);
     split[kind].orders += 1;
     split[kind].bruto += order.total;
   });
   return split;
+}
+
+export type SalesCell = { orders: number; bruto: number };
+/** "cartao" = crédito e "debito" = débito; "outro" = pedido sem forma de pagamento marcada. */
+export type PaymentKey = "pix" | "dinheiro" | "cartao" | "debito" | "outro";
+export const PAYMENT_KEYS: PaymentKey[] = ["pix", "dinheiro", "cartao", "debito", "outro"];
+export const paymentKeyOf = (order: OrderRecord): PaymentKey => (order.paymentMethod === "pix" || order.paymentMethod === "dinheiro" || order.paymentMethod === "cartao" || order.paymentMethod === "debito" ? order.paymentMethod : "outro");
+
+export type DaySales = {
+  total: SalesCell;
+  byKind: Record<DeliveryKind, SalesCell>;
+  byPayment: Record<PaymentKey, SalesCell>;
+  /** tipo (entrega/retirada) x forma de pagamento — ex.: quantas entregas foram pagas em dinheiro */
+  cross: Record<DeliveryKind, Record<PaymentKey, SalesCell>>;
+};
+
+/** Conta os pedidos por tipo (entrega/retirada), por forma de pagamento e pelos dois juntos. "bruto" é o total do pedido (inclui a taxa de entrega). */
+export function daySales(orders: OrderRecord[]): DaySales {
+  const cell = (): SalesCell => ({ orders: 0, bruto: 0 });
+  const payments = (): Record<PaymentKey, SalesCell> => ({ pix: cell(), dinheiro: cell(), cartao: cell(), debito: cell(), outro: cell() });
+  const sales: DaySales = { total: cell(), byKind: { entrega: cell(), retirada: cell(), semTipo: cell() }, byPayment: payments(), cross: { entrega: payments(), retirada: payments(), semTipo: payments() } };
+  orders.forEach((order) => {
+    const kind = deliveryKindOf(order);
+    const payment = paymentKeyOf(order);
+    [sales.total, sales.byKind[kind], sales.byPayment[payment], sales.cross[kind][payment]].forEach((target) => { target.orders += 1; target.bruto += order.total; });
+  });
+  return sales;
+}
+
+/** Crédito + débito juntos ("cartão") — é como o dono pensa na hora de comparar com Pix e dinheiro. */
+export const cardTotal = (byPayment: Record<PaymentKey, SalesCell>): SalesCell => ({ orders: byPayment.cartao.orders + byPayment.debito.orders, bruto: byPayment.cartao.bruto + byPayment.debito.bruto });
+
+/** Quem tem MAIS pedidos (ou mais R$, em metric "bruto"). null se ninguém vendeu ou se os dois primeiros empataram nessa medida — nunca desempata com a outra. */
+export function leaderKey<K extends string>(entries: { key: K; cell: SalesCell }[], metric: "orders" | "bruto" = "orders"): K | null {
+  const live = entries.filter((entry) => entry.cell.orders > 0).sort((a, b) => b.cell[metric] - a.cell[metric]);
+  if (live.length === 0) return null;
+  if (live.length > 1 && Math.abs(live[0].cell[metric] - live[1].cell[metric]) < 0.005) return null;
+  return live[0].key;
+}
+
+const pad2 = (value: number) => String(value).padStart(2, "0");
+/** Data no formato do <input type="date"> ("2026-12-09"), no fuso do aparelho. */
+export const dayInputValue = (date: Date): string => date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate());
+/** Lê "2026-12-09" como data local (meia-noite). null se estiver vazio ou for uma data que não existe. */
+export function parseDayValue(value: string): Date | null {
+  const parts = value.split("-");
+  if (parts.length !== 3) return null;
+  const [year, month, day] = parts.map(Number);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day) || year < 2000) return null;
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+}
+/** Anda alguns dias pra frente/trás a partir de uma data "2026-12-09" (negativo = pra trás). */
+export function shiftDayValue(value: string, deltaDays: number): string | null {
+  const base = parseDayValue(value);
+  if (!base) return null;
+  base.setDate(base.getDate() + deltaDays);
+  return dayInputValue(base);
 }
 
 /** Quantas unidades de cada prato/adicional/combo foram vendidas (pelo id da ficha técnica, então "medio-frango#abc" conta como "medio-frango"). */

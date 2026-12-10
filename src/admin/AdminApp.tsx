@@ -82,6 +82,9 @@ const PRINTER_USB_FOR_STAFF = true;
 // O botão "🛵 Via do entregador" (mesmo recibo, com o endereço bem grande e sem o personagem; só em pedido de entrega) está liberado pra equipe da loja
 // (true), com o OK do desenvolvedor (18/11). Pra voltar a mostrar só pra quem cuida do sistema, troque pra false.
 const DRIVER_COPY_FOR_STAFF = true;
+// O quadro "Ver um dia" no topo do Financeiro (escolhe o dia e mostra entrega x retirada e Pix/dinheiro/cartão) nasce visível só pra quem cuida
+// do sistema. Pra liberar pra equipe da loja, troque pra true — só depois do OK do desenvolvedor.
+const FINANCEIRO_DAY_FOR_STAFF = false;
 const DEVELOPER_TAB_IDS: AdminTab[] = [
   "backup",
   "importar",
@@ -174,6 +177,7 @@ function Dashboard({ user }: { user: User }) {
   const itemDeleteAllowed = isDeveloper || ITEM_DELETE_FOR_STAFF;
   const printerUsbAllowed = isDeveloper || PRINTER_USB_FOR_STAFF;
   const driverCopyAllowed = isDeveloper || DRIVER_COPY_FOR_STAFF;
+  const financeiroDayAllowed = isDeveloper || FINANCEIRO_DAY_FOR_STAFF;
   const manualOrderAllowed = isDeveloper || MANUAL_ORDER_TAB_FOR_STAFF;
   // Aparelho travado na Cozinha: só aquela tela aparece (sem faturamento, financeiro, estoque…) até digitar a senha.
   const [kitchenLocked, setKitchenLocked] = useState(() => kitchenAllowed && isKitchenLocked());
@@ -784,7 +788,7 @@ function Dashboard({ user }: { user: User }) {
 
   useEffect(() => {
     const [year, month, day] = pickedDate.split("-").map(Number);
-    if (!year || !month || !day) return;
+    if (!year || !month || !day) { setPickedLoading(false); return; }
     const picked = new Date(year, month - 1, day);
     const dayStart = startOfDay(picked);
     const dayEnd = endOfDay(picked);
@@ -801,14 +805,18 @@ function Dashboard({ user }: { user: User }) {
       setPickedLoading(false);
       return;
     }
+    // Se a data mudar antes da busca terminar, a resposta antiga é descartada (senão ela sobrescreveria o dia novo).
+    let cancelled = false;
     setPickedLoading(true);
     fetchOrdersBetween(monthStart, monthEnd)
       .then((monthOrders) => {
+        if (cancelled) return;
         setPickedMonthOrders(monthOrders);
         setPickedDayOrders(monthOrders.filter((order) => order.createdAt >= dayStart && order.createdAt < dayEnd));
       })
-      .catch(() => setError("Não foi possível buscar essa data."))
-      .finally(() => setPickedLoading(false));
+      .catch(() => { if (!cancelled) setError("Não foi possível buscar essa data."); })
+      .finally(() => { if (!cancelled) setPickedLoading(false); });
+    return () => { cancelled = true; };
   }, [pickedDate, orders]);
 
   if (error) return <div className="grid min-h-screen place-items-center bg-[#100d0c] px-5 text-center text-white/70">{error}</div>;
@@ -1246,6 +1254,7 @@ function Dashboard({ user }: { user: User }) {
             onDeleteFixedExpense={deleteFixedExpense}
             onSetPaymentFeeRates={persistPaymentFeeRates}
             onSetOrderCostRates={persistOrderCostRates}
+            dayPicker={financeiroDayAllowed ? { date: pickedDate, onChange: setPickedDate, orders: pickedDayOrders, loading: pickedLoading } : undefined}
           />
           <StockMovementsLog movements={stockMovements} />
           </>

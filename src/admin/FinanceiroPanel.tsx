@@ -8,6 +8,7 @@ import type { OrderCostRates } from "./orderCosts";
 import EditableCell from "./EditableCell";
 import { analyzeDishes, breakEven, deliverySplit, ingredientsWithoutCost, paymentBreakdown, simulatePrice, soldByItem, suggestPrice, summarizeOrders, type BreakEven, type CatalogItem, type DishRow, type DishWithoutRecipe, type PeriodSummary } from "./financeiroMath";
 import { SAVE_FAILED, parseNumber, toDraft, withTimeout } from "./stockFormat";
+import DayBreakdownCard, { type DayPicker } from "./FinanceiroDay";
 
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const pctText = (value: number | null) => (value === null ? "—" : `${Math.round(value * 100)}%`);
@@ -412,7 +413,7 @@ function OrderCostsEditor({ rates, monthOrders, monthDeliveries, avgDeliveryFee,
   );
 }
 
-export default function FinanceiroPanel({ todayOrders, weekOrders, monthOrders, monthPurchasesTotal, ingredients, recipes, fixedExpenses, fixedExpenseHistory, paymentFeeRates, orderCostRates, itemCatalog, onAddFixedExpense, onUpdateFixedExpense, onDeleteFixedExpense, onSetPaymentFeeRates, onSetOrderCostRates }: { todayOrders: OrderRecord[]; weekOrders: OrderRecord[]; monthOrders: OrderRecord[]; monthPurchasesTotal: number; ingredients: Ingredient[]; recipes: Recipes; fixedExpenses: FixedExpense[]; fixedExpenseHistory: FixedExpenseHistoryEntry[]; paymentFeeRates: PaymentFeeRates; orderCostRates: OrderCostRates; itemCatalog: CatalogItem[]; onAddFixedExpense: (name: string, amount: number) => Promise<void>; onUpdateFixedExpense: (id: string, name: string, amount: number) => Promise<void>; onDeleteFixedExpense: (id: string) => Promise<void>; onSetPaymentFeeRates: (rates: PaymentFeeRates) => Promise<void>; onSetOrderCostRates: (rates: OrderCostRates) => Promise<void> }) {
+export default function FinanceiroPanel({ todayOrders, weekOrders, monthOrders, monthPurchasesTotal, ingredients, recipes, fixedExpenses, fixedExpenseHistory, paymentFeeRates, orderCostRates, itemCatalog, onAddFixedExpense, onUpdateFixedExpense, onDeleteFixedExpense, onSetPaymentFeeRates, onSetOrderCostRates, dayPicker }: { todayOrders: OrderRecord[]; weekOrders: OrderRecord[]; monthOrders: OrderRecord[]; monthPurchasesTotal: number; ingredients: Ingredient[]; recipes: Recipes; fixedExpenses: FixedExpense[]; fixedExpenseHistory: FixedExpenseHistoryEntry[]; paymentFeeRates: PaymentFeeRates; orderCostRates: OrderCostRates; itemCatalog: CatalogItem[]; onAddFixedExpense: (name: string, amount: number) => Promise<void>; onUpdateFixedExpense: (id: string, name: string, amount: number) => Promise<void>; onDeleteFixedExpense: (id: string) => Promise<void>; onSetPaymentFeeRates: (rates: PaymentFeeRates) => Promise<void>; onSetOrderCostRates: (rates: OrderCostRates) => Promise<void>; dayPicker?: DayPicker }) {
   const [newExpenseName, setNewExpenseName] = useState("");
   const [newExpenseAmount, setNewExpenseAmount] = useState("");
   const [addingExpense, setAddingExpense] = useState(false);
@@ -478,6 +479,13 @@ export default function FinanceiroPanel({ todayOrders, weekOrders, monthOrders, 
         <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Financeiro</p>
         <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-.03em]">Bruto, custo e lucro real</h2>
       </div>
+
+      {dayPicker && (
+        <DayBreakdownCard
+          picker={dayPicker}
+          aside={dayPicker.orders && !dayPicker.loading && dayPicker.orders.length > 0 ? <PeriodCard title="Contas do dia" summary={summarizeOrders(dayPicker.orders, paymentFeeRates, orderCostRates)} /> : null}
+        />
+      )}
 
       <Card eyebrow="Confiança dos números" title={allGood ? "Tudo certo — os números abaixo são confiáveis" : "Falta completar algumas coisas pra os números serem confiáveis"}>
         {month.orders > 0 && (
