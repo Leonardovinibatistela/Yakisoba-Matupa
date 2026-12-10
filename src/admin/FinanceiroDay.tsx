@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { OrderRecord } from "./adminData";
 import { DELIVERY_KINDS, PAYMENT_KEYS, cardTotal, dayInputValue, daySales, leaderKey, parseDayValue, shiftDayValue, type DaySales, type DeliveryKind, type PaymentKey, type SalesCell } from "./financeiroMath";
 
-// "Ver um dia" do Financeiro: escolhe um dia (hoje, ontem, anteontem ou qualquer data) e mostra quanto foi
+// "Ver um dia" do Financeiro: escolhe Hoje ou Ontem e mostra quanto foi
 // entrega x retirada e quanto entrou em Pix, dinheiro e cartão. Só mostra — não mexe em nenhum dado.
 
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -79,7 +79,8 @@ const chipClass = (active: boolean) => `min-h-[40px] rounded-full border px-3.5 
 
 export default function DayBreakdownCard({ picker, aside }: { picker: DayPicker; aside?: ReactNode }) {
   const today = dayInputValue(new Date());
-  const chips: [string, string][] = [["Hoje", today], ["Ontem", shiftDayValue(today, -1) ?? today], ["Anteontem", shiftDayValue(today, -2) ?? today]];
+  // Por enquanto só hoje e ontem (pedido do usuário); o campo de escolher qualquer data fica pra depois.
+  const chips: [string, string][] = [["Hoje", today], ["Ontem", shiftDayValue(today, -1) ?? today]];
   const parsed = parseDayValue(picker.date);
   const longDate = parsed ? parsed.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" }) : "";
   const title = longDate ? longDate.charAt(0).toUpperCase() + longDate.slice(1) : "Escolha um dia";
@@ -139,8 +140,6 @@ export default function DayBreakdownCard({ picker, aside }: { picker: DayPicker;
       <h3 className="mt-1 font-display text-lg font-extrabold tracking-[-.03em]">{title}</h3>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {chips.map(([text, value]) => <button key={text} type="button" onClick={() => picker.onChange(value)} aria-pressed={picker.date === value} className={chipClass(picker.date === value)}>{text}</button>)}
-        <label htmlFor="financeiro-day-input" className="sr-only">Escolher outro dia</label>
-        <input id="financeiro-day-input" type="date" value={picker.date} max={today} onChange={(event) => { if (event.target.value) picker.onChange(event.target.value); }} className="min-h-[40px] rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2 text-sm text-white outline-none focus:border-[#ff6b32]" />
       </div>
       {body}
     </section>
