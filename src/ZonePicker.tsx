@@ -1,0 +1,109 @@
+import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { MAX_OUTSIDE_NAME, MAX_ZONE_NAME, OUTSIDE_PICK, foldZone, searchZones, type OfferedZone } from "./deliveryZones";
+
+type Props = {
+  zones: OfferedZone[];
+  /** Id do bairro escolhido, OUTSIDE_PICK ou null. */
+  pick: string | null;
+  /** O que está escrito no campo (a busca, ou o nome do bairro fora da lista). */
+  text: string;
+  onText: (text: string) => void;
+  onPick: (pick: string | null) => void;
+  dark: boolean;
+  inputClassName: string;
+  /** Mostra "Meu bairro não está na lista" (no pedido manual não precisa: o nome digitado já vale). */
+  allowOutside?: boolean;
+};
+
+const touchScreen = () => typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+
+/** Campo "Bairro" com busca e sugestões. A lista fica no fluxo da página (não flutua), pra gaveta do pedido não cortar. */
+export default function ZonePicker({ zones, pick, text, onText, onPick, dark, inputClassName, allowOutside = true }: Props) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [active, setActive] = useState(0);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const picked = zones.find((zone) => zone.id === pick);
+  // Com um bairro já escolhido, abrir o campo mostra a lista inteira (pra trocar).
+  const query = picked && foldZone(text) === foldZone(picked.name) ? "" : text;
+  const results = searchZones(zones, query);
+  const options = [...results.map((zone) => zone.id), ...(allowOutside ? [OUTSIDE_PICK] : [])];
+  const activeIndex = Math.min(active, options.length - 1);
+  const optionId = (index: number) => `${id}-option-${index}`;
+
+  const choose = (value: string) => {
+    const zone = zones.find((candidate) => candidate.id === value);
+    if (zone) onText(zone.name);
+    onPick(value);
+    setOpen(false);
+    if (zone && touchScreen()) inputRef.current?.blur(); // fecha o teclado do celular
+  };
+  const move = (step: number) => {
+    if (!open) { setOpen(true); return; }
+    const next = (activeIndex + step + options.length) % options.length;
+    setActive(next);
+    requestAnimationFrame(() => document.getElementById(optionId(next))?.scrollIntoView({ block: "nearest" }));
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); move(event.key === "ArrowDown" ? 1 : -1); }
+    else if (event.key === "Enter" && open && options[activeIndex]) { event.preventDefault(); choose(options[activeIndex]); }
+    else if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); }
+  };
+
+  const muted = dark ? "text-white/55" : "text-[#756861]";
+  const accent = dark ? "text-[#ff8b60]" : "text-[#c4430f]";
+
+  if (pick === OUTSIDE_PICK) return (
+    <div>
+      <input key="outside" type="text" aria-label="Nome do seu bairro" value={text} maxLength={MAX_OUTSIDE_NAME} autoFocus={!text} autoComplete="off" onChange={(event) => onText(event.target.value)} placeholder="Qual é o seu bairro? (obrigatório)" className={inputClassName} />
+      <button type="button" onClick={() => { onPick(null); onText(""); }} className={`min-h-[44px] text-xs font-bold underline underline-offset-2 ${accent}`}>← Voltar para a lista de bairros</button>
+    </div>
+  );
+
+  return (
+    <div ref={wrapRef} className="scroll-mt-2 lg:scroll-mt-24">
+      <input
+        key="search" ref={inputRef} type="text" role="combobox" aria-label="Bairro" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list"
+        aria-activedescendant={open && options.length > 0 ? optionId(activeIndex) : undefined}
+        autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" maxLength={MAX_ZONE_NAME}
+        value={focused ? text : picked?.name ?? text} placeholder="Digite seu bairro (obrigatório)" className={inputClassName}
+        onChange={(event) => { onText(event.target.value); setOpen(true); setActive(0); }}
+        onClick={() => setOpen(true)}
+        onKeyDown={onKeyDown}
+        onFocus={(event) => {
+          clearTimeout(blurTimer.current);
+          setFocused(true);
+          setOpen(true);
+          setActive(Math.max(0, zones.findIndex((zone) => zone.id === pick)));
+          if (picked) { const input = event.currentTarget; requestAnimationFrame(() => input.select()); }
+          // No celular o teclado cobre a metade de baixo: sobe o campo pra lista aparecer.
+          if (touchScreen()) setTimeout(() => wrapRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 300);
+        }}
+        // Fecha um instante depois: fechar na hora encolhe a página e o toque em outro botão cairia no lugar errado.
+        onBlur={() => { blurTimer.current = setTimeout(() => { setFocused(false); setOpen(false); }, 150); }}
+      />
+      {open && (
+        <ul id={`${id}-list`} role="listbox" aria-label="Bairros" onMouseDown={(event) => event.preventDefault()} className={`mt-1 max-h-[40dvh] overflow-y-auto rounded-xl border py-1 ${dark ? "border-white/15 bg-[#261d1a] text-white" : "border-[#1d1714]/15 bg-white text-[#1d1714]"}`}>
+          {results.length === 0 && <li role="presentation" className={`px-3.5 py-2.5 text-sm ${muted}`}>Nenhum bairro encontrado.{!allowOutside && " Vale o nome que você escreveu."}</li>}
+          {options.map((value, index) => {
+            const zone = results[index];
+            return (
+              <li
+                key={value} id={optionId(index)} role="option" aria-selected={value === pick} onClick={() => choose(value)} onMouseMove={() => setActive(index)}
+                className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 px-3.5 py-2 text-sm leading-snug ${index === activeIndex ? "bg-[#ff5a19]/15" : ""} ${zone ? "font-semibold" : `border-t font-bold ${accent} ${dark ? "border-white/10" : "border-[#1d1714]/10"}`}`}
+              >
+                <span className="min-w-0 break-words">{zone ? zone.name : "Meu bairro não está na lista"}</span>
+                {value === pick && <span aria-hidden="true" className={accent}>✓</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="sr-only" role="status">{open ? `${results.length} ${results.length === 1 ? "bairro encontrado" : "bairros encontrados"}` : ""}</p>
+    </div>
+  );
+}
