@@ -306,7 +306,7 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
               {deliveryType === "entrega" && (
                 <div className="mt-3 space-y-3">
                   <input type="text" aria-label="Rua" value={street} maxLength={150} onChange={(event) => { setStreet(event.target.value); touch(); }} placeholder="Rua / avenida" className={inputClass} />
-                  <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-3">
+                  <div className={zonesOn ? "" : "grid grid-cols-[110px_minmax(0,1fr)] gap-3"}>
                     <input type="text" aria-label="Número" value={houseNumber} maxLength={20} onChange={(event) => { setHouseNumber(event.target.value); touch(); }} placeholder="Nº (ou s/n)" className={inputClass} />
                     {!zonesOn && <input type="text" aria-label="Bairro" value={neighborhood} maxLength={80} onChange={(event) => { setNeighborhood(event.target.value); touch(); }} placeholder="Bairro" className={inputClass} />}
                   </div>

@@ -454,6 +454,8 @@ export default function App() {
   const zoneFee = zoneQuote?.kind === "zone" || zoneQuote?.kind === "outside" ? zoneQuote.fee : null;
   // Texto igual a um bairro vira escolha de verdade (assim renomear no painel não desfaz).
   useEffect(() => { if (zonePick === null && pick !== null) setZonePick(pick); }, [zonePick, pick]);
+  // Sem a taxa por bairro o campo é texto livre: a escolha antiga não pode voltar valendo depois.
+  useEffect(() => { if (!zonesOn) setZonePick(null); }, [zonesOn]);
   const [zoneFeeChanged, setZoneFeeChanged] = useState(false);
   const seenZoneFee = useRef<{ pick: string; fee: number } | null>(null);
   useEffect(() => {
