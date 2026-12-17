@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { EMPTY_ZONES, MAX_ZONES, MAX_ZONE_NAME, addSuggestedZones, checkZones, newZoneId, normalizeZoneName, type ZonesConfig } from "../deliveryZones";
+import { EMPTY_ZONES, MAX_ZONES, MAX_ZONE_NAME, addSuggestedZones, checkZones, newZoneId, normalizeZoneName, roundCents, type ZonesConfig } from "../deliveryZones";
 import { SAVE_FAILED, parseNumber, toDraft, withTimeout } from "./stockFormat";
 
 const inputClass = "min-h-[44px] w-full rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[16px] text-white outline-none placeholder:text-white/30 focus:border-[#ff6b32] md:text-sm";
@@ -13,7 +13,7 @@ const toRows = (zones: ZonesConfig["zones"]): Row[] => zones.map((zone) => ({ id
 const toDrafts = (config: ZonesConfig): Drafts => ({ enabled: config.enabled, outsideMode: config.outsideMode, outsideFee: config.outsideFee === null ? "" : toDraft(config.outsideFee), rows: toRows(config.zones) });
 
 /** Campo vazio = sem valor; texto que não é número vira NaN (a conferência recusa). */
-const readPrice = (text: string): number | null => (text.trim() === "" ? null : Math.round(parseNumber(text) * 100) / 100);
+const readPrice = (text: string): number | null => (text.trim() === "" ? null : roundCents(parseNumber(text)));
 
 function readDrafts(drafts: Drafts): ZonesConfig {
   return {

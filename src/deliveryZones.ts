@@ -19,7 +19,8 @@ export const MAX_STREET = 150;
 export const MAX_HOUSE_NUMBER = 20;
 const ID_FORMAT = /^b-[a-z0-9-]{1,48}$/;
 
-const round2 = (value: number) => Math.round(value * 100) / 100;
+/** Centavos com o meio pra cima: sem a folga, 2,675 viraria 2,67 (267,4999… no computador). */
+export const roundCents = (value: number): number => Math.round(value * 100 + 1e-7) / 100;
 const isPrice = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= MAX_ZONE_PRICE;
 export const normalizeZoneName = (name: string): string => name.trim().replace(/\s+/g, " ");
 
@@ -84,10 +85,10 @@ export function parseZones(raw: unknown): ZonesConfig | null {
     if (price !== null && !isPrice(price)) continue;
     seen.add(id);
     const cleanAliases = Array.isArray(aliases) ? aliases.filter((alias): alias is string => typeof alias === "string" && !!tight(alias) && alias.length <= MAX_ZONE_NAME) : [];
-    zones.push({ id, name: normalizeZoneName(name), price: price === null ? null : round2(price), ...(cleanAliases.length ? { aliases: cleanAliases } : {}), ...(hidden === true ? { hidden: true } : {}) });
+    zones.push({ id, name: normalizeZoneName(name), price: price === null ? null : roundCents(price), ...(cleanAliases.length ? { aliases: cleanAliases } : {}), ...(hidden === true ? { hidden: true } : {}) });
     if (zones.length >= MAX_ZONES) break;
   }
-  return { v: 1, enabled: data.enabled === true, outsideMode: data.outsideMode === "fee" ? "fee" : "block", outsideFee: isPrice(data.outsideFee) ? round2(data.outsideFee) : null, zones };
+  return { v: 1, enabled: data.enabled === true, outsideMode: data.outsideMode === "fee" ? "fee" : "block", outsideFee: isPrice(data.outsideFee) ? roundCents(data.outsideFee) : null, zones };
 }
 
 /** Confere a tabela antes de salvar. Devolve a mensagem em português, ou null quando está tudo certo. */

@@ -105,4 +105,8 @@ assert.ok(worst.length <= 300 && worst.endsWith("(fora da lista)"), String(worst
 assert.equal(z.zoneLocation("r".repeat(400), "1", "Centro", false).length, 300);
 assert.equal(z.zoneLocation("Rua 1", "10", "Centro", false), "Rua 1, nº 10 - Centro");
 
+// Centavos: toda entrada com 3 casas até o teto arredonda com o meio pra cima
+for (let k = 0; k <= z.MAX_ZONE_PRICE * 1000; k++) assert.equal(z.roundCents(Number((k / 1000).toFixed(3))), Math.floor((k + 5) / 10) / 100, String(k));
+assert.ok(Number.isNaN(z.roundCents(Number("abc"))));
+
 console.log("deliveryZones: tudo certo");
