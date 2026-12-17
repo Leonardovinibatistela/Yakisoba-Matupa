@@ -106,7 +106,7 @@ export function checkZones(config: ZonesConfig): string | null {
       if (key) owners.set(key, zone);
     }
   }
-  if (config.outsideFee !== null && !isPrice(config.outsideFee)) return `O valor pra bairro fora da lista tem que ser um número de 0 a ${MAX_ZONE_PRICE}.`;
+  if (config.outsideMode === "fee" && config.outsideFee !== null && !isPrice(config.outsideFee)) return `O valor pra bairro fora da lista tem que ser um número de 0 a ${MAX_ZONE_PRICE}.`;
   if (config.enabled && offeredZones(config).length === 0) return "Pra ligar, coloque o valor de pelo menos um bairro.";
   if (serializeZones(config).length > MAX_ZONES_TEXT) return "A lista ficou grande demais. Tire alguns bairros ou apelidos.";
   return null;

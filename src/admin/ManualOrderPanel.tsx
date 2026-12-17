@@ -81,9 +81,14 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
 
   // A taxa chega do banco depois que a aba abre; enquanto a equipe não mexer no campo, ele acompanha o valor configurado.
   useEffect(() => { if (!feeTouched) setFeeDraft(toDraft(defaultFee)); }, [defaultFee, feeTouched]);
-  // Escolheu (ou trocou de) bairro: a taxa vem da tabela de novo, mesmo que tivesse sido digitada antes.
+  // Escolheu OUTRO bairro: a taxa vem da tabela de novo. Voltar pro mesmo (apagou uma letra e digitou) não apaga a taxa digitada.
   const zoneId = zone?.id;
-  useEffect(() => { if (zoneId) setFeeTouched(false); }, [zoneId]);
+  const filledZoneId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!zoneId || zoneId === filledZoneId.current) return;
+    filledZoneId.current = zoneId;
+    setFeeTouched(false);
+  }, [zoneId]);
 
   const catalog = useMemo(() => {
     // keepEmptySections: um item movido pra uma seção que ficou sem itens visíveis tem que cair nela (como no site); as vazias saem depois de arrumar.
@@ -143,6 +148,7 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
     setHouseNumber("");
     setNeighborhood("");
     setZonePick(null);
+    filledZoneId.current = undefined;
     setFeeTouched(false);
     setPaymentMethod("pix");
     setCutlery("nenhum");
@@ -310,10 +316,10 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
                     <input type="text" aria-label="Número" value={houseNumber} maxLength={20} onChange={(event) => { setHouseNumber(event.target.value); touch(); }} placeholder="Nº (ou s/n)" className={inputClass} />
                     {!zonesOn && <input type="text" aria-label="Bairro" value={neighborhood} maxLength={80} onChange={(event) => { setNeighborhood(event.target.value); touch(); }} placeholder="Bairro" className={inputClass} />}
                   </div>
-                  {zonesOn && <ZonePicker zones={zoneOptions} pick={zone?.id ?? null} text={neighborhood} dark inputClassName={inputClass} allowOutside={false} onText={(value) => { setNeighborhood(value); setZonePick(null); touch(); }} onPick={(value) => { setZonePick(value); setFeeTouched(false); touch(); }} />}
+                  {zonesOn && <ZonePicker zones={zoneOptions} pick={zone?.id ?? null} text={neighborhood} dark inputClassName={inputClass} allowOutside={false} onText={(value) => { setNeighborhood(value); setZonePick(null); touch(); }} onPick={(value) => { setZonePick(value); touch(); }} />}
                   <div>
                     <label htmlFor="manual-fee" className={labelClass}>Taxa de entrega (R$)</label>
-                    <input id="manual-fee" type="text" inputMode="decimal" value={feeDraft} onChange={(event) => { setFeeDraft(event.target.value); setFeeTouched(true); touch(); }} className={`mt-1.5 ${inputClass}`} />
+                    <input id="manual-fee" type="text" inputMode="decimal" value={feeDraft} onChange={(event) => { setFeeDraft(event.target.value); setFeeTouched(true); filledZoneId.current = zoneId; touch(); }} className={`mt-1.5 ${inputClass}`} />
                     <p className="mt-1 text-[11px] text-white/40">{zone ? `Taxa do bairro ${zone.name}: ${money(zone.price)}. Pode trocar se combinar outro valor.` : `Já vem com o valor base (${money(baseFee)}). Se for longe, troque pelo valor combinado com o cliente.`}</p>
                   </div>
                 </div>

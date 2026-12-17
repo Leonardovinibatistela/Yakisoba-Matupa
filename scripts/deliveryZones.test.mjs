@@ -80,7 +80,13 @@ assert.match(z.checkZones(withZone(zone("b-x", "Outro", 1, { aliases: ["aeroport
 assert.match(z.checkZones(withZone(zone("b-x", "  ", 1))), /sem nome/);
 assert.match(z.checkZones(withZone(zone("b-x", "Novo", NaN))), /0 a 100/);
 assert.match(z.checkZones(withZone(zone("b-x", "Novo", 101))), /0 a 100/);
-assert.match(z.checkZones({ ...config, outsideFee: -1 }), /fora da lista/);
+assert.match(z.checkZones({ ...config, outsideMode: "fee", outsideFee: -1 }), /fora da lista/);
+assert.match(z.checkZones({ ...config, outsideMode: "fee", outsideFee: NaN }), /fora da lista/);
+for (const hiddenField of [150, -1, NaN]) {
+  const blocked = { ...config, outsideMode: "block", outsideFee: hiddenField };
+  assert.equal(z.checkZones(blocked), null, "campo escondido não trava o salvar");
+  assert.equal(z.parseZones(z.serializeZones(blocked)).outsideFee, null, "e o valor ruim não fica valendo");
+}
 assert.match(z.checkZones({ ...config, zones: [zone("b-sem", "Hilton", null)] }), /Pra ligar/);
 assert.equal(z.checkZones({ ...config, enabled: false, zones: [] }), null);
 

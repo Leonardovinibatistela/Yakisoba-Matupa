@@ -22,7 +22,7 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
   const id = useId();
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<number | null>(null); // null = destaca o bairro escolhido
   const [typed, setTyped] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -33,13 +33,14 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
   const query = !typed && picked && foldZone(text) === foldZone(picked.name) ? "" : text;
   const results = searchZones(zones, query);
   const options = [...results.map((zone) => zone.id), ...(allowOutside ? [OUTSIDE_PICK] : [])];
-  const activeIndex = Math.min(active, options.length - 1);
+  const activeIndex = Math.min(active ?? Math.max(0, options.indexOf(pick ?? "")), options.length - 1);
   const optionId = (index: number) => `${id}-option-${index}`;
 
-  const reopen = () => { if (!open) { setTyped(false); setOpen(true); } };
+  const reopen = () => { if (!open) { setTyped(false); setActive(null); setOpen(true); } };
   const choose = (value: string) => {
     const zone = zones.find((candidate) => candidate.id === value);
     if (zone) onText(zone.name);
+    else if (picked) onText(""); // "não está na lista" com um bairro escolhido: o nome dele não serve
     onPick(value);
     setOpen(false);
     if (zone && touchScreen()) inputRef.current?.blur(); // fecha o teclado do celular
@@ -73,7 +74,7 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
         aria-activedescendant={open && options.length > 0 ? optionId(activeIndex) : undefined}
         autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" maxLength={MAX_ZONE_NAME}
         value={focused ? text : picked?.name ?? text} placeholder="Digite seu bairro (obrigatório)" className={inputClassName}
-        onChange={(event) => { onText(event.target.value); setTyped(true); setOpen(true); setActive(0); }}
+        onChange={(event) => { onText(event.target.value); setTyped(true); setOpen(true); setActive(null); }}
         onClick={reopen}
         onKeyDown={onKeyDown}
         onFocus={(event) => {
@@ -81,7 +82,7 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
           setFocused(true);
           setTyped(false);
           setOpen(true);
-          setActive(Math.max(0, zones.findIndex((zone) => zone.id === pick)));
+          setActive(null);
           if (picked) { const input = event.currentTarget; requestAnimationFrame(() => input.select()); }
           // No celular o teclado cobre a metade de baixo: sobe o campo pra lista aparecer.
           if (touchScreen()) setTimeout(() => wrapRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 300);
