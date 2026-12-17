@@ -831,7 +831,7 @@ function Dashboard({ user }: { user: User }) {
 
   if (error) return <div className="grid min-h-screen place-items-center bg-[#100d0c] px-5 text-center text-white/70">{error}</div>;
 
-  const manualOrderProps = manualOrderAllowed ? { customItems, dailyCombos, soldOutIds, hiddenIds, priceOverrides, nameOverrides, deliveryFeeConfig, menuLayout, customSections } : null;
+  const manualOrderProps = manualOrderAllowed ? { customItems, dailyCombos, soldOutIds, hiddenIds, priceOverrides, nameOverrides, deliveryFeeConfig, menuLayout, customSections, zones: deliveryZones ?? null } : null;
 
   const handleForgotKitchenPin = () => {
     resetKitchenLock();
