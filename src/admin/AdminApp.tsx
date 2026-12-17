@@ -25,6 +25,9 @@ import type { ManualCloseInfo } from "../manualCloseRule";
 import { setDeliveryFeeConfig, subscribeDeliveryFeeConfig } from "../deliveryFee";
 import type { DeliveryFeeConfig } from "../deliveryFeeRule";
 import DeliveryFeePanel from "./DeliveryFeePanel";
+import DeliveryZonesPanel from "./DeliveryZonesPanel";
+import { saveDeliveryZones, subscribeDeliveryZones } from "../deliveryZonesStore";
+import { zonesActive, type ZonesConfig } from "../deliveryZones";
 import CheckoutExtrasPanel from "./CheckoutExtrasPanel";
 import { saveCheckoutExtras, subscribeCheckoutExtras } from "../checkoutExtrasStore";
 import { CHECKOUT_EXTRAS_FOR_EVERYONE, type CheckoutExtra } from "../checkoutExtras";
@@ -85,6 +88,9 @@ const DRIVER_COPY_FOR_STAFF = true;
 // O quadro "Ver um dia" no topo do Financeiro (escolhe o dia e mostra entrega x retirada e Pix/dinheiro/cartão) nasce visível só pra quem cuida
 // do sistema. Pra liberar pra equipe da loja, troque pra true — só depois do OK do desenvolvedor.
 const FINANCEIRO_DAY_FOR_STAFF = true; // liberado pra equipe em 10/12/2026, com o OK do desenvolvedor
+// A "Taxa por bairro" (aba Cardápio, logo depois da taxa por km) nasce desligada e a edição aparece só pra quem cuida do sistema. Pra liberar
+// pra equipe da loja, troque pra true — só depois do OK do desenvolvedor.
+const DELIVERY_ZONES_FOR_STAFF = false;
 const DEVELOPER_TAB_IDS: AdminTab[] = [
   "backup",
   "importar",
@@ -179,6 +185,7 @@ function Dashboard({ user }: { user: User }) {
   const driverCopyAllowed = isDeveloper || DRIVER_COPY_FOR_STAFF;
   const financeiroDayAllowed = isDeveloper || FINANCEIRO_DAY_FOR_STAFF;
   const manualOrderAllowed = isDeveloper || MANUAL_ORDER_TAB_FOR_STAFF;
+  const deliveryZonesAllowed = isDeveloper || DELIVERY_ZONES_FOR_STAFF;
   // Aparelho travado na Cozinha: só aquela tela aparece (sem faturamento, financeiro, estoque…) até digitar a senha.
   const [kitchenLocked, setKitchenLocked] = useState(() => kitchenAllowed && isKitchenLocked());
   const [activeTab, setActiveTab] = useState<AdminTab>("visao");
@@ -248,6 +255,9 @@ function Dashboard({ user }: { user: User }) {
   useEffect(() => subscribeOrderCostRates(setOrderCostRates), []);
   const [deliveryFeeConfig, setDeliveryFeeConfigState] = useState<DeliveryFeeConfig | null>(null);
   useEffect(() => subscribeDeliveryFeeConfig(setDeliveryFeeConfigState), []);
+  // Tabela de taxa por bairro: undefined = ainda não sabemos (o painel não deixa salvar por cima); null = nunca salva.
+  const [deliveryZones, setDeliveryZones] = useState<ZonesConfig | null | undefined>(undefined);
+  useEffect(() => subscribeDeliveryZones(setDeliveryZones, () => setDeliveryZones(undefined)), []);
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
   useEffect(() => subscribeStockMovements(setStockMovements), []);
   // Impressora USB que já foi liberada antes neste navegador: reconecta sozinha ao abrir o painel (sem abrir o seletor de novo).
@@ -1310,7 +1320,8 @@ function Dashboard({ user }: { user: User }) {
           </div>
         </div>
         {(isDeveloper || CHECKOUT_EXTRAS_FOR_EVERYONE) && <CheckoutExtrasPanel extras={checkoutExtras} onSave={saveCheckoutExtras} />}
-        <DeliveryFeePanel config={deliveryFeeConfig} onSave={setDeliveryFeeConfig} />
+        <DeliveryFeePanel config={deliveryFeeConfig} onSave={setDeliveryFeeConfig} zonesOn={zonesActive(deliveryZones ?? null, false)} />
+        {deliveryZonesAllowed && <DeliveryZonesPanel config={deliveryZones} onSave={saveDeliveryZones} />}
         <div className="mt-10 rounded-2xl border border-white/10 bg-[#171211] p-6">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Cardápio</p>
           <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-.03em]">Preços e disponibilidade</h2>

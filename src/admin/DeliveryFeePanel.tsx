@@ -30,7 +30,7 @@ function readDrafts(drafts: Drafts): { error: string } | { config: DeliveryFeeCo
 }
 
 /** Taxa de entrega por distância: até X km vale o valor base, e a cada Y km a mais soma um valor. Mostra na hora como fica pro cliente. */
-export default function DeliveryFeePanel({ config, onSave }: { config: DeliveryFeeConfig | null; onSave: (config: DeliveryFeeConfig) => Promise<void> }) {
+export default function DeliveryFeePanel({ config, onSave, zonesOn = false }: { config: DeliveryFeeConfig | null; onSave: (config: DeliveryFeeConfig) => Promise<void>; /** Taxa por bairro ligada: a regra por km fica guardada, mas não vale. */ zonesOn?: boolean }) {
   const [drafts, setDrafts] = useState<Drafts>(() => toDrafts(config));
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -67,6 +67,7 @@ export default function DeliveryFeePanel({ config, onSave }: { config: DeliveryF
       <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Taxa de entrega</p>
       <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-.03em]">Cobrar mais de quem mora longe</h2>
       <p className="mt-1.5 text-sm text-white/50">O cliente que escolhe Entrega calcula a distância pela localização do celular e o site já mostra a taxa. Até o limite paga o valor base; depois disso soma um valor a cada faixa de km. A distância é estimada por estrada (linha reta × 1,3).</p>
+      {zonesOn && <p role="status" className="mt-3 rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2.5 text-sm font-bold text-amber-200">A taxa por bairro está ligada: esta regra por km não está valendo.</p>}
 
       <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
         <input type="checkbox" checked={drafts.enabled} onChange={(event) => edit({ enabled: event.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[#ff5a19]" />
