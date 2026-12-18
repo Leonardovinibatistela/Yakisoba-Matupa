@@ -10,6 +10,7 @@ const ICONS: Record<string, string> = {
   estoque: "M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8",
   entregas: "M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   financeiro: "M12 2v20M17 6H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6",
+  tutoriais: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10 8.5l5 3.5-5 3.5z",
   backup: "M12 3v12M7 10l5 5 5-5M5 21h14",
   importar: "M12 15V3M7 8l5-5 5 5M5 21h14",
 };

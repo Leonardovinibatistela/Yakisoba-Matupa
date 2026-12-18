@@ -26,6 +26,7 @@ import { setDeliveryFeeConfig, subscribeDeliveryFeeConfig } from "../deliveryFee
 import type { DeliveryFeeConfig } from "../deliveryFeeRule";
 import DeliveryFeePanel from "./DeliveryFeePanel";
 import DeliveryZonesPanel from "./DeliveryZonesPanel";
+import TutorialsPanel from "./TutorialsPanel";
 import { saveDeliveryZones, subscribeDeliveryZones } from "../deliveryZonesStore";
 import { zonesActive, type ZonesConfig } from "../deliveryZones";
 import CheckoutExtrasPanel from "./CheckoutExtrasPanel";
@@ -65,7 +66,7 @@ const plainLabel = (label: string) => label.replace(/^[^\p{L}]+/u, "");
 
 // Abas do painel — só organiza como as coisas aparecem na tela (menos
 // rolagem, cada assunto na sua página). Não mexe em nenhum dado.
-type AdminTab = "visao" | "cozinha" | "cardapio" | "combos" | "estoque" | "entregas" | "financeiro" | "backup" | "importar";
+type AdminTab = "visao" | "cozinha" | "cardapio" | "combos" | "estoque" | "entregas" | "financeiro" | "tutoriais" | "backup" | "importar";
 const PAYMENT_METHOD_LABELS: Record<string, string> = { pix: "Pix", cartao: "Crédito", debito: "Débito", dinheiro: "Dinheiro" };
 
 // As abas Backup e Importar só aparecem pra quem cuida do sistema (é só a tela que some — quem administra o
@@ -96,11 +97,15 @@ const SIDEBAR_FOR_STAFF = false;
 // A aba "Entregas" (valor da taxa de cada bairro). A cobrança por bairro continua desligada até alguém ligar lá dentro.
 // Pra voltar a mostrar só pra quem cuida do sistema, troque pra false.
 const DELIVERY_ZONES_FOR_STAFF = true; // liberada pra equipe em 18/12/2026, com o OK do desenvolvedor
+// A aba "Tutoriais" (vídeos de cada parte do painel + como instalar como aplicativo) nasce visível só pra quem cuida do sistema.
+// Pra liberar pra equipe da loja, troque pra true — só depois do OK do desenvolvedor (e com o painel já configurado como aplicativo).
+const TUTORIALS_FOR_STAFF = false;
 const DEVELOPER_TAB_IDS: AdminTab[] = [
   "backup",
   "importar",
   ...(KITCHEN_TAB_FOR_STAFF ? [] : (["cozinha"] as AdminTab[])),
   ...(DELIVERY_ZONES_FOR_STAFF ? [] : (["entregas"] as AdminTab[])),
+  ...(TUTORIALS_FOR_STAFF ? [] : (["tutoriais"] as AdminTab[])),
 ];
 
 const ADMIN_TABS: { id: AdminTab; label: string }[] = [
@@ -111,6 +116,7 @@ const ADMIN_TABS: { id: AdminTab; label: string }[] = [
   { id: "estoque", label: "Estoque" },
   { id: "entregas", label: "Entregas" },
   { id: "financeiro", label: "Financeiro" },
+  { id: "tutoriais", label: "Tutoriais" },
   { id: "backup", label: "Backup" },
   { id: "importar", label: "Importar" },
 ];
@@ -194,6 +200,7 @@ function Dashboard({ user }: { user: User }) {
   const manualOrderAllowed = isDeveloper || MANUAL_ORDER_TAB_FOR_STAFF;
   const sidebarOn = isDeveloper || SIDEBAR_FOR_STAFF;
   const deliveryZonesAllowed = isDeveloper || DELIVERY_ZONES_FOR_STAFF;
+  const tutorialsAllowed = isDeveloper || TUTORIALS_FOR_STAFF;
   // Aparelho travado na Cozinha: só aquela tela aparece (sem faturamento, financeiro, estoque…) até digitar a senha.
   const [kitchenLocked, setKitchenLocked] = useState(() => kitchenAllowed && isKitchenLocked());
   const [activeTab, setActiveTab] = useState<AdminTab>("visao");
@@ -1252,6 +1259,8 @@ function Dashboard({ user }: { user: User }) {
             <DeliveryZonesPanel config={deliveryZones} onSave={saveDeliveryZones} />
           </div>
         )}
+
+        {activeTab === "tutoriais" && tutorialsAllowed && <TutorialsPanel />}
 
         {activeTab === "estoque" && (
           <div className="space-y-8">
