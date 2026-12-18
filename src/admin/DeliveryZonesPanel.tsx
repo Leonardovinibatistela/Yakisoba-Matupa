@@ -7,6 +7,9 @@ const inputClass = "min-h-[44px] w-full rounded-lg border border-white/15 bg-whi
 const labelClass = "text-[10px] font-bold uppercase tracking-[.14em] text-white/45";
 const smallButton = "min-h-[44px] rounded-full border border-white/15 px-4 text-xs font-bold text-white/75 transition hover:border-white/35 hover:text-white disabled:cursor-not-allowed disabled:opacity-40";
 
+/** Botão ligado (ex.: "Em primeiro na lista"): troca o conjunto inteiro de classes, porque somar border-/text- de outra cor perde pra do smallButton. */
+const smallButtonOn = "min-h-[44px] rounded-full border border-[#ff5a19]/60 bg-[#ff5a19]/10 px-4 text-xs font-bold text-[#ff8b60] transition hover:border-[#ff5a19] disabled:cursor-not-allowed disabled:opacity-40";
+
 type Row = { id: string; name: string; price: string; aliases: string; hidden: boolean; pinned: boolean };
 type Drafts = { enabled: boolean; outsideMode: ZonesConfig["outsideMode"]; outsideFee: string; rows: Row[] };
 
@@ -129,9 +132,9 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => editRow(row.id, { hidden: !row.hidden })} className={smallButton}>{row.hidden ? "👁 Mostrar" : "🙈 Ocultar"}</button>
-                  <button type="button" aria-pressed={row.pinned} onClick={() => editRow(row.id, { pinned: !row.pinned })} className={`${smallButton} ${row.pinned ? "border-[#ff5a19]/60 text-[#ff8b60]" : ""}`}>{row.pinned ? "📌 Em primeiro na lista" : "📌 Pôr em primeiro"}</button>
+                  <button type="button" aria-pressed={row.pinned} onClick={() => editRow(row.id, { pinned: !row.pinned })} className={row.pinned ? smallButtonOn : smallButton}>{row.pinned ? "📌 Em primeiro na lista" : "📌 Pôr em primeiro"}</button>
                   <button type="button" onClick={() => removeRow(row)} className="min-h-[44px] rounded-full border border-red-400/30 px-4 text-xs font-bold text-red-300 transition hover:border-red-400/60 hover:bg-red-400/10">🗑 Remover</button>
-                  {row.pinned && !row.hidden && <span className="text-[11px] font-bold text-white/55">Vem primeiro na lista do cliente (bom pra cidade vizinha)</span>}
+                  {row.pinned && !row.hidden && (fallbackText !== null || row.price.trim() !== "") && <span className="text-[11px] font-bold text-white/55">Vem primeiro na lista do cliente (bom pra cidade vizinha)</span>}
                   {row.hidden ? <span className="text-[11px] font-bold text-amber-300">Oculto: o cliente não vê</span> : row.price.trim() === "" && <span className="text-[11px] font-bold text-amber-300">{fallbackText ? `Sem valor: paga ${fallbackText}` : "Sem valor ainda: não aparece pro cliente"}</span>}
                 </div>
               </li>
