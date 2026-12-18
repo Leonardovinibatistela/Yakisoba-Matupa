@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { EMPTY_ZONES, MAX_ZONES, MAX_ZONE_NAME, addSuggestedZones, checkZones, newZoneId, normalizeZoneName, roundCents, type ZonesConfig } from "../deliveryZones";
-import { SAVE_FAILED, parseNumber, toDraft, withTimeout } from "./stockFormat";
+import { SAVE_FAILED, formatMoney, parseNumber, toDraft, withTimeout } from "./stockFormat";
 
 const inputClass = "min-h-[44px] w-full rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[16px] text-white outline-none placeholder:text-white/30 focus:border-[#ff6b32] md:text-sm";
 const labelClass = "text-[10px] font-bold uppercase tracking-[.14em] text-white/45";
@@ -69,12 +69,18 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
   };
 
   const priced = drafts.rows.filter((row) => !row.hidden && row.price.trim() !== "").length;
+  const unpriced = drafts.rows.filter((row) => !row.hidden && row.price.trim() === "");
+  const unpricedNames = unpriced.map((row) => row.name.trim()).filter(Boolean).join(", ");
+  // Com "cobrar um valor padrão", quem mora em bairro sem valor não fica sem entrega: paga o de fora da lista.
+  const fallbackFee = drafts.outsideMode === "fee" ? readPrice(drafts.outsideFee) : null;
+  const fallbackText = fallbackFee !== null && fallbackFee >= 0 ? formatMoney(fallbackFee) : null;
 
   return (
     <div className="mt-3 rounded-2xl border border-white/10 bg-[#171211] p-4 sm:p-6">
       <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Taxa de entrega</p>
       <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-.03em]">Taxa por bairro</h2>
       <p className="mt-1.5 text-sm text-white/50">O cliente escolhe o bairro numa lista e a taxa aparece sozinha, sem pedir localização. Só aparecem pro cliente os bairros com valor preenchido.</p>
+      <p className="mt-1.5 text-sm text-white/50">Primeiro coloque o valor de cada bairro, depois marque "Cobrar pelo bairro" e toque em Salvar.</p>
 
       {config === undefined ? <p className="mt-4 text-sm text-white/45">Carregando…</p> : (
         <>
@@ -85,6 +91,13 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
               <span className="mt-0.5 block text-xs text-white/50">{drafts.enabled ? "Ligado: vale no lugar da taxa fixa e da cobrança por km." : priced === 0 ? "Desligado. Pra ligar, coloque o valor de pelo menos um bairro." : "Desligado: o site continua como está."}</span>
             </span>
           </label>
+
+          {unpriced.length > 0 && (
+            <p role="status" className="mt-3 rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2.5 text-sm text-amber-200">
+              <strong>{drafts.enabled ? "Atenção, tem bairro sem valor" : "Preencha os valores antes de ligar"} ({unpriced.length}){unpricedNames && ":"}</strong> {unpricedNames}
+              <span className="mt-1 block text-xs">Bairro sem valor não aparece pro cliente{fallbackText ? `: quem mora lá paga ${fallbackText}, o valor de fora da lista` : ""}.</span>
+            </p>
+          )}
 
           {drafts.rows.length === 0 && <p className="mt-4 rounded-xl border border-dashed border-white/15 p-4 text-sm text-white/55">Nenhum bairro ainda. Toque em "Adicionar bairros sugeridos" e depois coloque o valor de cada um.</p>}
           <ul className="mt-4 space-y-2.5">
@@ -107,7 +120,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => editRow(row.id, { hidden: !row.hidden })} className={smallButton}>{row.hidden ? "👁 Mostrar" : "🙈 Ocultar"}</button>
                   <button type="button" onClick={() => removeRow(row)} className="min-h-[44px] rounded-full border border-red-400/30 px-4 text-xs font-bold text-red-300 transition hover:border-red-400/60 hover:bg-red-400/10">🗑 Remover</button>
-                  {row.hidden ? <span className="text-[11px] font-bold text-amber-300">Oculto: o cliente não vê</span> : row.price.trim() === "" && <span className="text-[11px] font-bold text-amber-300">Sem valor: o cliente não vê</span>}
+                  {row.hidden ? <span className="text-[11px] font-bold text-amber-300">Oculto: o cliente não vê</span> : row.price.trim() === "" && <span className="text-[11px] font-bold text-amber-300">Sem valor ainda: não aparece pro cliente</span>}
                 </div>
               </li>
             ))}
