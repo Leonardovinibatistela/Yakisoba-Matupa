@@ -2,7 +2,7 @@
 // O dono cadastra os bairros e os valores no painel (aba Entregas); o cliente escolhe o bairro e a taxa aparece sozinha.
 // A tabela fica num documento de leitura pública: só nomes de bairro e preços, nunca dado de cliente.
 
-export type Zone = { id: string; name: string; /** null = sem valor: paga o valor padrão (se a loja não entrega pelo site, nem aparece pro cliente). */ price: number | null; aliases?: string[]; hidden?: boolean };
+export type Zone = { id: string; name: string; /** null = sem valor: paga o valor padrão (se a loja não entrega pelo site, nem aparece pro cliente). */ price: number | null; aliases?: string[]; hidden?: boolean; /** Cidade vizinha (ex.: Peixoto de Azevedo): vem em primeiro na lista do cliente e é oferecida quando o que ele digitou não acha nenhum bairro. */ pinned?: boolean };
 export type OfferedZone = Zone & { price: number };
 export type ZonesConfig = { v: 1; enabled: boolean; /** Bairro sem valor ou fora da lista: não entregar pelo site, ou cobrar outsideFee (o valor padrão). */ outsideMode: "block" | "fee"; outsideFee: number | null; zones: Zone[] };
 
@@ -41,17 +41,18 @@ export const defaultFee = (config: ZonesConfig): number | null => (config.outsid
 /**
  * A lista que o cliente vê.
  * Cobrando o valor padrão: TODOS os bairros (os sugeridos de sempre + os que a loja cadastrou), em ordem alfabética, pra todo mundo achar o seu.
+ * O que a loja fixou (a cidade vizinha, ex.: Peixoto de Azevedo) vem antes dos outros.
  * O bairro cadastrado com valor cobra o valor dele; todo o resto cobra o valor padrão. "Ocultar" tira o bairro da lista.
  * Sem valor padrão (não entrega pelo site): só os bairros cadastrados com valor.
  */
 export function offeredZones(config: ZonesConfig): OfferedZone[] {
   const fee = defaultFee(config);
-  if (fee === null) return pricedZones(config);
+  if (fee === null) return [...pricedZones(config)].sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true)); // estável: só a cidade vizinha sobe
   // random fixo: o id dos sugeridos tem que ser o mesmo em toda leitura (a escolha do cliente guarda só o id).
   return addSuggestedZones(config.zones, () => 0)
     .filter((zone) => !zone.hidden)
     .map((zone) => ({ ...zone, price: zone.price ?? fee }))
-    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    .sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true) || a.name.localeCompare(b.name, "pt-BR")); // a cidade vizinha (fixada) vem primeiro
 }
 
 /** Vale pro visitante? Ligado (ou em modo de teste) e com pelo menos um bairro com valor. Senão o site segue como antes. */
@@ -99,13 +100,13 @@ export function parseZones(raw: unknown): ZonesConfig | null {
   const zones: Zone[] = [];
   for (const entry of data.zones as unknown[]) {
     if (!entry || typeof entry !== "object") continue;
-    const { id, name, price, aliases, hidden } = entry as Record<string, unknown>;
+    const { id, name, price, aliases, hidden, pinned } = entry as Record<string, unknown>;
     if (typeof id !== "string" || !ID_FORMAT.test(id) || seen.has(id)) continue;
     if (typeof name !== "string" || !tight(name) || normalizeZoneName(name).length > MAX_ZONE_NAME) continue;
     if (price !== null && !isPrice(price)) continue;
     seen.add(id);
     const cleanAliases = Array.isArray(aliases) ? aliases.filter((alias): alias is string => typeof alias === "string" && !!tight(alias) && alias.length <= MAX_ZONE_NAME) : [];
-    zones.push({ id, name: normalizeZoneName(name), price: price === null ? null : roundCents(price), ...(cleanAliases.length ? { aliases: cleanAliases } : {}), ...(hidden === true ? { hidden: true } : {}) });
+    zones.push({ id, name: normalizeZoneName(name), price: price === null ? null : roundCents(price), ...(cleanAliases.length ? { aliases: cleanAliases } : {}), ...(hidden === true ? { hidden: true } : {}), ...(pinned === true ? { pinned: true } : {}) });
     if (zones.length >= MAX_ZONES) break;
   }
   return { v: 1, enabled: data.enabled === true, outsideMode: data.outsideMode === "fee" ? "fee" : "block", outsideFee: isPrice(data.outsideFee) ? roundCents(data.outsideFee) : null, zones };

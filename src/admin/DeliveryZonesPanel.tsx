@@ -7,10 +7,10 @@ const inputClass = "min-h-[44px] w-full rounded-lg border border-white/15 bg-whi
 const labelClass = "text-[10px] font-bold uppercase tracking-[.14em] text-white/45";
 const smallButton = "min-h-[44px] rounded-full border border-white/15 px-4 text-xs font-bold text-white/75 transition hover:border-white/35 hover:text-white disabled:cursor-not-allowed disabled:opacity-40";
 
-type Row = { id: string; name: string; price: string; aliases: string; hidden: boolean };
+type Row = { id: string; name: string; price: string; aliases: string; hidden: boolean; pinned: boolean };
 type Drafts = { enabled: boolean; outsideMode: ZonesConfig["outsideMode"]; outsideFee: string; rows: Row[] };
 
-const toRows = (zones: ZonesConfig["zones"]): Row[] => zones.map((zone) => ({ id: zone.id, name: zone.name, price: zone.price === null ? "" : toDraft(zone.price), aliases: (zone.aliases ?? []).join(", "), hidden: zone.hidden === true }));
+const toRows = (zones: ZonesConfig["zones"]): Row[] => zones.map((zone) => ({ id: zone.id, name: zone.name, price: zone.price === null ? "" : toDraft(zone.price), aliases: (zone.aliases ?? []).join(", "), hidden: zone.hidden === true, pinned: zone.pinned === true }));
 const toDrafts = (config: ZonesConfig): Drafts => ({ enabled: config.enabled, outsideMode: config.outsideMode, outsideFee: config.outsideFee === null ? "" : toDraft(config.outsideFee), rows: toRows(config.zones) });
 
 /** Campo vazio = sem valor; texto que não é número vira NaN (a conferência recusa). */
@@ -24,7 +24,7 @@ function readDrafts(drafts: Drafts): ZonesConfig {
     outsideFee: readPrice(drafts.outsideFee),
     zones: drafts.rows.map((row) => {
       const aliases = row.aliases.split(",").map(normalizeZoneName).filter(Boolean);
-      return { id: row.id, name: normalizeZoneName(row.name), price: readPrice(row.price), ...(aliases.length ? { aliases } : {}), ...(row.hidden ? { hidden: true } : {}) };
+      return { id: row.id, name: normalizeZoneName(row.name), price: readPrice(row.price), ...(aliases.length ? { aliases } : {}), ...(row.hidden ? { hidden: true } : {}), ...(row.pinned ? { pinned: true } : {}) };
     }),
   };
 }
@@ -45,7 +45,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
   const addRow = () => {
     const id = newZoneId("bairro", new Set(drafts.rows.map((row) => row.id)));
     setNewRowId(id);
-    edit({ rows: [...drafts.rows, { id, name: "", price: "", aliases: "", hidden: false }] });
+    edit({ rows: [...drafts.rows, { id, name: "", price: "", aliases: "", hidden: false, pinned: false }] });
   };
   const addSuggested = () => {
     const known = readDrafts(drafts).zones;
@@ -129,7 +129,9 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => editRow(row.id, { hidden: !row.hidden })} className={smallButton}>{row.hidden ? "👁 Mostrar" : "🙈 Ocultar"}</button>
+                  <button type="button" aria-pressed={row.pinned} onClick={() => editRow(row.id, { pinned: !row.pinned })} className={`${smallButton} ${row.pinned ? "border-[#ff5a19]/60 text-[#ff8b60]" : ""}`}>{row.pinned ? "📌 Em primeiro na lista" : "📌 Pôr em primeiro"}</button>
                   <button type="button" onClick={() => removeRow(row)} className="min-h-[44px] rounded-full border border-red-400/30 px-4 text-xs font-bold text-red-300 transition hover:border-red-400/60 hover:bg-red-400/10">🗑 Remover</button>
+                  {row.pinned && !row.hidden && <span className="text-[11px] font-bold text-white/55">Vem primeiro na lista do cliente (bom pra cidade vizinha)</span>}
                   {row.hidden ? <span className="text-[11px] font-bold text-amber-300">Oculto: o cliente não vê</span> : row.price.trim() === "" && <span className="text-[11px] font-bold text-amber-300">{fallbackText ? `Sem valor: paga ${fallbackText}` : "Sem valor ainda: não aparece pro cliente"}</span>}
                 </div>
               </li>

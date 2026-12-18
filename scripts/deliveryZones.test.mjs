@@ -195,6 +195,22 @@ const fixedAliases = z.aliasesAfterPick("altos dos lagos", {});
 assert.equal(fixedAliases, "");
 assert.ok(names(z.offeredZones(cfgWith([zone("b-a", "Centro", 9, fixedAliases ? { aliases: [fixedAliases] } : {})]))).includes("Alto dos Lagos"), "trocado, o bairro continua na lista do cliente");
 
+// Cidade vizinha fixada (Peixoto de Azevedo): vem primeiro na lista do cliente; o resto segue em ordem alfabética
+const withPeixoto = cfgWith([zone("b-peixoto", "Peixoto de Azevedo", 35, { pinned: true }), zone("b-zc1", "ZC1", 15)]);
+const pinnedNames = names(z.offeredZones(withPeixoto));
+assert.equal(pinnedNames[0], "Peixoto de Azevedo", "a fixada vem primeiro");
+assert.equal(z.offeredZones(withPeixoto)[0].price, 35, "e cobra o valor dela");
+assert.deepEqual(pinnedNames.slice(1), [...pinnedNames.slice(1)].sort((a, b) => a.localeCompare(b, "pt-BR")), "o resto continua alfabético");
+assert.equal(pinnedNames.length, new Set(pinnedNames).size, "ninguém repetido");
+assert.equal(names(z.offeredZones(cfgWith([zone("b-peixoto", "Peixoto de Azevedo", 35)])))[0], "Aeroporto", "sem fixar, segue alfabético");
+assert.equal(z.parseZones(z.serializeZones(withPeixoto)).zones[0].pinned, true, "fixada sobrevive ao salvar e ler");
+assert.equal(z.parseZones(z.serializeZones(cfgWith([zone("b-a", "A", 1, { pinned: false })]))).zones[0].pinned, undefined, "não fixada não ganha marca");
+assert.equal(z.checkZones(withPeixoto), null);
+const blockPinned = { v: 1, enabled: true, outsideMode: "block", outsideFee: null, zones: [zone("b-z", "Z Distante", 20), zone("b-peixoto", "Peixoto de Azevedo", 35, { pinned: true }), zone("b-y", "Y Longe", 18)] };
+assert.deepEqual(names(z.offeredZones(blockPinned)), ["Peixoto de Azevedo", "Z Distante", "Y Longe"], "sem valor padrão: fixada primeiro, os outros na mesma ordem");
+assert.ok(!names(z.offeredZones(cfgWith([zone("b-peixoto", "Peixoto de Azevedo", 35, { pinned: true, hidden: true })]))).includes("Peixoto de Azevedo"), "fixada e oculta não aparece");
+assert.deepEqual(z.quoteZone(withPeixoto, "b-peixoto"), { kind: "zone", zone: z.offeredZones(withPeixoto)[0], fee: 35 });
+
 // Endereço no pedido: pior caso cabe em 300
 const worst = z.zoneLocation("r".repeat(z.MAX_STREET), "n".repeat(z.MAX_HOUSE_NUMBER), "b".repeat(z.MAX_OUTSIDE_NAME), true);
 assert.ok(worst.length <= 300 && worst.endsWith("(fora da lista)"), String(worst.length));

@@ -36,8 +36,12 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
   // Com um bairro já escolhido, abrir o campo mostra a lista inteira (pra trocar); enquanto digita, filtra.
   const query = !typed && picked && foldZone(text) === foldZone(picked.name) ? "" : text;
   const results = searchZones(zones, query);
-  const showOutside = outsideOption === "always" || (outsideOption === "whenEmpty" && results.length === 0 && foldZone(query) !== "");
-  const options = [...results.map((zone) => zone.id), ...(showOutside ? [OUTSIDE_PICK] : [])];
+  const typedNothing = results.length === 0 && foldZone(query) !== "";
+  // Cidade vizinha (a loja fixou): quem digita um bairro que a lista não tem (ex.: de Peixoto) vê essa opção antes do "Meu bairro é ...".
+  const cityOptions = outsideOption !== "never" && typedNothing ? zones.filter((zone) => zone.pinned) : [];
+  const shown = [...results, ...cityOptions];
+  const showOutside = outsideOption === "always" || (outsideOption === "whenEmpty" && typedNothing);
+  const options = [...shown.map((zone) => zone.id), ...(showOutside ? [OUTSIDE_PICK] : [])];
   const activeIndex = Math.min(active ?? Math.max(0, options.indexOf(pick ?? "")), options.length - 1);
   const optionId = (index: number) => `${id}-option-${index}`;
 
@@ -97,9 +101,9 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
       />
       {open && (
         <ul id={`${id}-list`} role="listbox" aria-label="Bairros" onMouseDown={(event) => event.preventDefault()} className={`mt-1 max-h-[40dvh] overflow-y-auto rounded-xl border py-1 ${dark ? "border-white/15 bg-[#261d1a] text-white" : "border-[#1d1714]/15 bg-white text-[#1d1714]"}`}>
-          {results.length === 0 && <li role="presentation" className={`px-3.5 py-2.5 text-sm ${muted}`}>Nenhum bairro encontrado.{outsideOption === "never" && " Vale o nome que você escreveu."}</li>}
+          {results.length === 0 && <li role="presentation" className={`px-3.5 py-2.5 text-sm ${muted}`}>Nenhum bairro encontrado.{outsideOption === "never" && " Vale o nome que você escreveu."}{cityOptions.length > 0 && " Se você mora em outra cidade, escolha abaixo."}</li>}
           {options.map((value, index) => {
-            const zone = results[index];
+            const zone = shown[index];
             return (
               <li
                 key={value} id={optionId(index)} role="option" aria-selected={value === pick} onClick={() => choose(value)} onMouseMove={() => setActive(index)}
