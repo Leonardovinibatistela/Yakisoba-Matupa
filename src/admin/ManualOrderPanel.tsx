@@ -72,8 +72,8 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
     : outsideFee !== null
       ? `Já vem com o valor de fora da lista (${money(outsideFee)}). Escolha o bairro na lista pra usar a taxa dele.`
       : zonesOn
-        ? `Fora da lista o site não entrega: combine o valor com o cliente e escreva aqui. O campo começa com o valor base (${money(baseFee)}).`
-        : `Já vem com o valor base (${money(baseFee)}). Se for longe, troque pelo valor combinado com o cliente.`;
+        ? `Fora da lista o site não entrega: combine o valor com o cliente e escreva aqui. O campo começa com a taxa fixa (${money(baseFee)}).`
+        : `Já vem com a taxa fixa (${money(baseFee)}). Se for longe, troque pelo valor combinado com o cliente.`;
   const [feeDraft, setFeeDraft] = useState(() => toDraft(defaultFee));
   const [feeTouched, setFeeTouched] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("pix");

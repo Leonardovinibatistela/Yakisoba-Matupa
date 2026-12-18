@@ -61,6 +61,11 @@ assert.deepEqual(z.quoteZone(z.EMPTY_ZONES, z.OUTSIDE_PICK), { kind: "outside", 
 const onlyFar = { ...z.EMPTY_ZONES, enabled: true, zones: [zone("b-longe", "Bairro Distante", 15)] };
 assert.equal(z.quoteZone(onlyFar, "b-longe").fee, 15);
 assert.deepEqual(z.quoteZone(onlyFar, z.OUTSIDE_PICK), { kind: "outside", fee: 7 });
+// Quem já salvou "cobrar valor padrão" com outro valor (ex.: R$ 10) continua com o dele; o R$ 7 novo só vale pra quem nunca salvou
+const saved10 = z.parseZones(JSON.stringify({ v: 1, enabled: true, outsideMode: "fee", outsideFee: 10, zones: [zone("b-a", "A", 12), zone("b-b", "B", null)] }));
+assert.deepEqual(z.quoteZone(saved10, z.OUTSIDE_PICK), { kind: "outside", fee: 10 });
+assert.equal(z.quoteZone(saved10, "b-a").fee, 12);
+assert.equal(z.quoteZone(saved10, "b-b").kind, "none", "bairro sem valor nao aparece pro cliente");
 // Tabela já salva é lida como foi salva: o padrão novo não mexe nela
 assert.deepEqual(z.parseZones(z.serializeZones(config)), config);
 assert.equal(z.parseZones('{"v":1,"zones":[]}').outsideMode, "block");

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 // Pra colocar um vídeo: salve o arquivo em public/tutoriais/<id>.mp4 (o <id> está na lista abaixo) e publique.
 // Sem o arquivo, o cartão mostra "Vídeo em breve". Dica: vídeo de até ~8 MB (720p, 1 a 2 minutos) pra abrir rápido no celular.
 // ATENÇÃO: só libere esta aba pra equipe depois que o painel estiver configurado como aplicativo (hoje o site.webmanifest
-// diz display "browser", então o Chrome não oferece "Instalar app" ainda).
+// diz display "browser", então o Chrome não oferece "Instalar app" ainda). Além disso o start_url do manifest é "./" (o site do
+// cliente, não o #admin): sem um manifest próprio do painel, o app instalado abriria o cardápio e não a tela de login do painel.
 
 export const TUTORIALS: { id: string; title: string; text: string }[] = [
   { id: "tour", title: "Conhecendo o painel", text: "Um passeio rápido pelas abas e onde fica cada coisa." },
@@ -70,7 +71,7 @@ export function detectPlatform(userAgent: string, touchPoints: number): Platform
 
 /** O vídeo só aparece se o arquivo existir no site (confere o tipo, porque alguns servidores devolvem a página inicial no lugar). */
 function VideoSlot({ id, title }: { id: string; title: string }) {
-  const src = `/tutoriais/${id}.mp4`;
+  const src = `tutoriais/${id}.mp4`;
   const [state, setState] = useState<"checking" | "ok" | "none">("checking");
 
   useEffect(() => {
@@ -104,13 +105,12 @@ export default function TutorialsPanel() {
       <div className="mt-5 rounded-2xl border border-white/10 bg-[#171211] p-4 sm:p-6">
         <h3 className="font-display text-lg font-extrabold tracking-[-.02em]">Instalar como aplicativo</h3>
         <p className="mt-1 text-sm text-white/55">É grátis e leva um minuto. Escolha o seu aparelho:</p>
-        <div role="tablist" aria-label="Aparelho" className="mt-3 flex flex-wrap gap-2">
+        <div role="group" aria-label="Aparelho" className="mt-3 flex flex-wrap gap-2">
           {PLATFORMS.map((item) => (
             <button
               key={item.id}
               type="button"
-              role="tab"
-              aria-selected={platform === item.id}
+              aria-pressed={platform === item.id}
               onClick={() => setPlatform(item.id)}
               className={`min-h-11 rounded-full px-4 text-sm font-bold transition ${platform === item.id ? "bg-[#ff5a19] text-white" : "border border-white/15 text-white/70 hover:border-white/35 hover:text-white"}`}
             >
@@ -118,7 +118,7 @@ export default function TutorialsPanel() {
             </button>
           ))}
         </div>
-        <div role="tabpanel" className="mt-4">
+        <div className="mt-4">
           <h4 className="text-sm font-bold text-white">{current.title}</h4>
           <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-white/75 [overflow-wrap:anywhere]">
             {current.steps.map((step) => <li key={step}>{step}</li>)}
