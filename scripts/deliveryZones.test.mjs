@@ -51,6 +51,16 @@ assert.equal(z.quoteZone({ ...config, outsideMode: "fee" }, z.OUTSIDE_PICK).kind
 assert.deepEqual(z.quoteZone({ ...config, outsideMode: "fee", outsideFee: 18 }, z.OUTSIDE_PICK), { kind: "outside", fee: 18 });
 assert.equal(z.quoteZone({ ...config, outsideFee: 18 }, z.OUTSIDE_PICK).kind, "blocked", "block ignora o valor");
 
+// Padrão de quem nunca configurou: desligado, e bairro fora da lista paga R$ 10
+assert.equal(z.EMPTY_ZONES.enabled, false);
+assert.equal(z.zonesActive(z.EMPTY_ZONES, false), false);
+assert.equal(z.EMPTY_ZONES.outsideMode, "fee");
+assert.equal(z.EMPTY_ZONES.outsideFee, 10);
+assert.deepEqual(z.quoteZone(z.EMPTY_ZONES, z.OUTSIDE_PICK), { kind: "outside", fee: 10 });
+// Tabela já salva é lida como foi salva: o padrão novo não mexe nela
+assert.deepEqual(z.parseZones(z.serializeZones(config)), config);
+assert.equal(z.parseZones('{"v":1,"zones":[]}').outsideMode, "block");
+
 // Ativo / inativo
 assert.equal(z.zonesActive(config, false), true);
 assert.equal(z.zonesActive({ ...config, enabled: false }, false), false);
