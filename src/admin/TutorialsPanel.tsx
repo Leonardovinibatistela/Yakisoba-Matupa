@@ -4,9 +4,8 @@ import { useEffect, useState } from "react";
 // Pra colocar um vídeo: salve o arquivo em public/tutoriais/<id>.mp4 e publique. Ids de instalar: instalar-notebook, instalar-android,
 // instalar-iphone. Ids da lista TUTORIALS abaixo: o próprio id de cada item. Sem o arquivo, o cartão mostra "Vídeo em breve".
 // Dica: vídeo de até ~8 MB (720p, 1 a 2 minutos) pra abrir rápido no celular.
-// ATENÇÃO: só libere esta aba pra equipe depois que o painel estiver configurado como aplicativo (hoje o site.webmanifest
-// diz display "browser", então o Chrome não oferece "Instalar app" ainda). Além disso o start_url do manifest é "./" (o site do
-// cliente, não o #admin): sem um manifest próprio do painel, o app instalado abriria o cardápio e não a tela de login do painel.
+// O painel (#admin) já é instalável: ao abrir, o main.tsx troca o manifest para public/painel.webmanifest (display standalone, abre direto no
+// #admin). O site do cliente continua com site.webmanifest (display browser) e não oferece instalar. Os passos abaixo valem só pro painel.
 
 // Só entra na lista o vídeo que já existe. Pra adicionar outro: um item novo aqui + o arquivo em public/tutoriais/.
 export const TUTORIALS: { id: string; title: string; text: string }[] = [
