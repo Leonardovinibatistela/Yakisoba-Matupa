@@ -132,7 +132,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
 
           <fieldset className="mt-5 rounded-xl border border-white/10 bg-white/[0.03] p-3">
             <legend className={`px-1 ${labelClass}`}>Bairro que não está na lista</legend>
-            {([["block", "Não entregar pelo site", "O cliente é orientado a chamar a loja no WhatsApp ou retirar no local."], ["fee", "Cobrar um valor padrão", "O cliente escreve o bairro e paga esse valor. Atenção: aí ocultar um bairro NÃO impede a entrega."]] as const).map(([mode, title, hint]) => (
+            {([["block", "Não entregar pelo site", "O cliente é orientado a chamar a loja no WhatsApp ou retirar no local."], ["fee", "Cobrar um valor padrão", "O cliente escreve o bairro e paga esse valor. Atenção: ocultar um bairro NÃO impede a entrega; quem mora lá paga esse valor."]] as const).map(([mode, title, hint]) => (
               <label key={mode} className="flex min-h-[44px] cursor-pointer items-start gap-3 py-2">
                 <input type="radio" name="zones-outside" checked={drafts.outsideMode === mode} onChange={() => edit({ outsideMode: mode })} className="mt-0.5 h-5 w-5 shrink-0 accent-[#ff5a19]" />
                 <span>

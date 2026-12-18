@@ -1,24 +1,16 @@
 import { useEffect, useState } from "react";
 
-// Aba "Tutoriais": como instalar o painel como aplicativo + um vídeo curto de cada parte do painel.
-// Pra colocar um vídeo: salve o arquivo em public/tutoriais/<id>.mp4 (o <id> está na lista abaixo) e publique.
-// Sem o arquivo, o cartão mostra "Vídeo em breve". Dica: vídeo de até ~8 MB (720p, 1 a 2 minutos) pra abrir rápido no celular.
+// Aba "Tutoriais": como instalar o painel como aplicativo (um vídeo por aparelho) + vídeos curtos das partes do painel.
+// Pra colocar um vídeo: salve o arquivo em public/tutoriais/<id>.mp4 e publique. Ids de instalar: instalar-notebook, instalar-android,
+// instalar-iphone. Ids da lista TUTORIALS abaixo: o próprio id de cada item. Sem o arquivo, o cartão mostra "Vídeo em breve".
+// Dica: vídeo de até ~8 MB (720p, 1 a 2 minutos) pra abrir rápido no celular.
 // ATENÇÃO: só libere esta aba pra equipe depois que o painel estiver configurado como aplicativo (hoje o site.webmanifest
 // diz display "browser", então o Chrome não oferece "Instalar app" ainda). Além disso o start_url do manifest é "./" (o site do
 // cliente, não o #admin): sem um manifest próprio do painel, o app instalado abriria o cardápio e não a tela de login do painel.
 
+// Só entra na lista o vídeo que já existe. Pra adicionar outro: um item novo aqui + o arquivo em public/tutoriais/.
 export const TUTORIALS: { id: string; title: string; text: string }[] = [
-  { id: "tour", title: "Conhecendo o painel", text: "Um passeio rápido pelas abas e onde fica cada coisa." },
-  { id: "visao", title: "Visão geral e o status do site", text: "Faturamento, pedidos, pausar pedidos, fechar o site e o som de pedido novo." },
-  { id: "cozinha", title: "Cozinha: acompanhar e finalizar pedidos", text: "Ver o que preparar, apertar Pronto, avisar o cliente no WhatsApp e travar a tela." },
-  { id: "pedido-manual", title: "Pedido manual (telefone, WhatsApp, balcão)", text: "Lançar um pedido que não veio pelo site, com entrega ou retirada e forma de pagamento." },
-  { id: "impressora", title: "Imprimir recibo e via do entregador", text: "Conectar a impressora e imprimir os pedidos." },
-  { id: "cardapio", title: "Cardápio: preço, esgotado e ocultar", text: "Mudar preço, marcar esgotado, esconder do site e cadastrar item novo." },
-  { id: "combos", title: "Combos do dia", text: "Criar um combo e escolher os dias da semana em que ele aparece." },
-  { id: "estoque", title: "Estoque e lista de compras", text: "Ver o estoque, registrar compras e saber o que comprar agora." },
-  { id: "financeiro", title: "Financeiro: quanto entrou e o lucro", text: "Ver um dia, formas de pagamento, entrega x retirada e custos." },
-  { id: "entregas", title: "Entregas: taxa por bairro", text: "Colocar o valor de cada bairro e ligar a cobrança por bairro." },
-  { id: "instalar-app", title: "Instalar o painel como aplicativo", text: "Passo a passo no notebook, no Android e no iPhone." },
+  { id: "entregas", title: "Entregas: taxa por bairro", text: "Colocar o valor dos bairros mais longe e ligar a cobrança por bairro. Quem não está cadastrado paga R$ 7,00." },
 ];
 
 type Platform = "notebook" | "android" | "iphone";
@@ -100,7 +92,7 @@ export default function TutorialsPanel() {
     <section className="mt-6" aria-labelledby="tutoriais-titulo">
       <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Tutoriais</p>
       <h2 id="tutoriais-titulo" className="mt-1 font-display text-2xl font-extrabold tracking-[-.03em]">Como usar o painel</h2>
-      <p className="mt-1.5 max-w-2xl text-sm text-white/55">Vídeos curtos, um para cada parte. E, logo abaixo, como instalar o painel como aplicativo.</p>
+      <p className="mt-1.5 max-w-2xl text-sm text-white/55">Primeiro, como instalar o painel como aplicativo. Depois, vídeos curtos de cada parte.</p>
 
       <div className="mt-5 rounded-2xl border border-white/10 bg-[#171211] p-4 sm:p-6">
         <h3 className="font-display text-lg font-extrabold tracking-[-.02em]">Instalar como aplicativo</h3>
@@ -124,11 +116,11 @@ export default function TutorialsPanel() {
             {current.steps.map((step) => <li key={step}>{step}</li>)}
           </ol>
         </div>
-        <VideoSlot id="instalar-app" title="Instalar o painel como aplicativo" />
+        <VideoSlot key={platform} id={`instalar-${platform}`} title={`Instalar o painel como aplicativo: ${current.title}`} />
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        {TUTORIALS.filter((item) => item.id !== "instalar-app").map((item) => (
+        {TUTORIALS.map((item) => (
           <article key={item.id} className="rounded-2xl border border-white/10 bg-[#171211] p-4 sm:p-5">
             <h3 className="font-display text-base font-extrabold tracking-[-.02em] [overflow-wrap:anywhere]">{item.title}</h3>
             <p className="mt-1 text-sm text-white/55">{item.text}</p>
