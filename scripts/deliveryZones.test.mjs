@@ -51,12 +51,16 @@ assert.equal(z.quoteZone({ ...config, outsideMode: "fee" }, z.OUTSIDE_PICK).kind
 assert.deepEqual(z.quoteZone({ ...config, outsideMode: "fee", outsideFee: 18 }, z.OUTSIDE_PICK), { kind: "outside", fee: 18 });
 assert.equal(z.quoteZone({ ...config, outsideFee: 18 }, z.OUTSIDE_PICK).kind, "blocked", "block ignora o valor");
 
-// Padrão de quem nunca configurou: desligado, e bairro fora da lista paga R$ 10
+// Padrão de quem nunca configurou: desligado, e bairro fora da lista paga R$ 7 (igual à taxa fixa de hoje)
 assert.equal(z.EMPTY_ZONES.enabled, false);
 assert.equal(z.zonesActive(z.EMPTY_ZONES, false), false);
 assert.equal(z.EMPTY_ZONES.outsideMode, "fee");
-assert.equal(z.EMPTY_ZONES.outsideFee, 10);
-assert.deepEqual(z.quoteZone(z.EMPTY_ZONES, z.OUTSIDE_PICK), { kind: "outside", fee: 10 });
+assert.equal(z.EMPTY_ZONES.outsideFee, 7);
+assert.deepEqual(z.quoteZone(z.EMPTY_ZONES, z.OUTSIDE_PICK), { kind: "outside", fee: 7 });
+// ...e com um bairro cadastrado, só ele cobra o valor dele; o resto continua em R$ 7
+const onlyFar = { ...z.EMPTY_ZONES, enabled: true, zones: [zone("b-longe", "Bairro Distante", 15)] };
+assert.equal(z.quoteZone(onlyFar, "b-longe").fee, 15);
+assert.deepEqual(z.quoteZone(onlyFar, z.OUTSIDE_PICK), { kind: "outside", fee: 7 });
 // Tabela já salva é lida como foi salva: o padrão novo não mexe nela
 assert.deepEqual(z.parseZones(z.serializeZones(config)), config);
 assert.equal(z.parseZones('{"v":1,"zones":[]}').outsideMode, "block");

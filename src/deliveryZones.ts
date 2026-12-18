@@ -6,8 +6,8 @@ export type Zone = { id: string; name: string; /** null = sem preço ainda: não
 export type OfferedZone = Zone & { price: number };
 export type ZonesConfig = { v: 1; enabled: boolean; /** Bairro fora da lista: não entregar, ou cobrar outsideFee. */ outsideMode: "block" | "fee"; outsideFee: number | null; zones: Zone[] };
 
-/** Quem nunca configurou: desligado, e (quando ligar) bairro fora da lista paga R$ 10. O dono muda no painel. */
-export const EMPTY_ZONES: ZonesConfig = { v: 1, enabled: false, outsideMode: "fee", outsideFee: 10, zones: [] };
+/** Quem nunca configurou: desligado, e (quando ligar) bairro fora da lista paga R$ 7 (a mesma taxa fixa de sempre). Só os bairros cadastrados com valor cobram o valor deles. O dono muda no painel. */
+export const EMPTY_ZONES: ZonesConfig = { v: 1, enabled: false, outsideMode: "fee", outsideFee: 7, zones: [] };
 /** Escolha "Meu bairro não está na lista" (os ids de bairro começam com "b-", nunca colidem). */
 export const OUTSIDE_PICK = "fora";
 
