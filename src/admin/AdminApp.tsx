@@ -96,9 +96,9 @@ const SIDEBAR_FOR_STAFF = false;
 // A aba "Entregas" (valor da taxa de cada bairro). A cobrança por bairro continua desligada até alguém ligar lá dentro.
 // Pra voltar a mostrar só pra quem cuida do sistema, troque pra false.
 const DELIVERY_ZONES_FOR_STAFF = true; // liberada pra equipe em 18/12/2026, com o OK do desenvolvedor
-// A aba "Tutoriais" (vídeos de cada parte do painel + como instalar como aplicativo) nasce visível só pra quem cuida do sistema.
-// Pra liberar pra equipe da loja, troque pra true — só depois do OK do desenvolvedor (e com o painel já configurado como aplicativo).
-const TUTORIALS_FOR_STAFF = false;
+// A aba "Tutoriais" (como instalar o painel como aplicativo no notebook, Android e iPhone + vídeos curtos das partes do painel).
+// Pra voltar a mostrar só pra quem cuida do sistema, troque pra false.
+const TUTORIALS_FOR_STAFF = true; // liberada pra equipe em 18/12/2026, com o OK do desenvolvedor
 const DEVELOPER_TAB_IDS: AdminTab[] = [
   "backup",
   "importar",
