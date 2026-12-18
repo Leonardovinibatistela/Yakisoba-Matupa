@@ -4,6 +4,8 @@ import type { CustomMenuItem } from "../customItems";
 import type { DailyCombo } from "../dailyCombos";
 import { flatDeliveryFee, type DeliveryFeeConfig } from "../deliveryFeeRule";
 import { arrangeSections, type MenuLayout } from "../menuLayout";
+import { findExactZone, offeredZones, zonesActive, zonesTestFromBrowser, type ZonesConfig } from "../deliveryZones";
+import ZonePicker from "../ZonePicker";
 import { toMenuSection, type CustomSection } from "../customSections";
 import { newOrderId, registerOrderWithRetry } from "../orders";
 import { SAVE_FAILED, normalize, parseNumber, toDraft, withTimeout } from "./stockFormat";
@@ -34,6 +36,8 @@ type Props = {
   menuLayout: MenuLayout | null;
   /** Seções que o dono criou pelo painel (somadas às de fábrica no catálogo do pedido manual). */
   customSections: CustomSection[];
+  /** Tabela de taxa por bairro (null = sem tabela): com ela ligada, escolher o bairro preenche a taxa. */
+  zones: ZonesConfig | null;
 };
 
 /**
@@ -42,7 +46,7 @@ type Props = {
  * sininho, desconta o estoque, imprime (se a impressora estiver ligada) e entra no Financeiro sozinho. Funciona
  * mesmo com o site fechado, pausado ou fora do horário — quem decide aqui é a equipe.
  */
-export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds, hiddenIds, priceOverrides, nameOverrides, deliveryFeeConfig, menuLayout, customSections }: Props) {
+export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds, hiddenIds, priceOverrides, nameOverrides, deliveryFeeConfig, menuLayout, customSections, zones }: Props) {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [search, setSearch] = useState("");
   const [source, setSource] = useState<ManualSource>("telefone");
@@ -52,7 +56,14 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
   const [street, setStreet] = useState("");
   const [houseNumber, setHouseNumber] = useState("");
   const [neighborhood, setNeighborhood] = useState("");
-  const defaultFee = flatDeliveryFee(deliveryFeeConfig);
+  const [zonesTest] = useState(zonesTestFromBrowser);
+  const zonesOn = zonesActive(zones, zonesTest);
+  const zoneOptions = zonesOn ? offeredZones(zones) : [];
+  // Id escolhido na lista, ou o bairro cujo nome foi digitado igual. Nome livre continua valendo (sem bloqueio).
+  const [zonePick, setZonePick] = useState<string | null>(null);
+  const zone = zoneOptions.find((candidate) => candidate.id === zonePick) ?? (zonePick === null ? findExactZone(zoneOptions, neighborhood) : undefined);
+  const baseFee = flatDeliveryFee(deliveryFeeConfig);
+  const defaultFee = zone?.price ?? baseFee;
   const [feeDraft, setFeeDraft] = useState(() => toDraft(defaultFee));
   const [feeTouched, setFeeTouched] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("pix");
@@ -70,6 +81,14 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
 
   // A taxa chega do banco depois que a aba abre; enquanto a equipe não mexer no campo, ele acompanha o valor configurado.
   useEffect(() => { if (!feeTouched) setFeeDraft(toDraft(defaultFee)); }, [defaultFee, feeTouched]);
+  // Escolheu OUTRO bairro: a taxa vem da tabela de novo. Voltar pro mesmo (apagou uma letra e digitou) não apaga a taxa digitada.
+  const zoneId = zone?.id;
+  const filledZoneId = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!zoneId || zoneId === filledZoneId.current) return;
+    filledZoneId.current = zoneId;
+    setFeeTouched(false);
+  }, [zoneId]);
 
   const catalog = useMemo(() => {
     // keepEmptySections: um item movido pra uma seção que ficou sem itens visíveis tem que cair nela (como no site); as vazias saem depois de arrumar.
@@ -128,6 +147,8 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
     setStreet("");
     setHouseNumber("");
     setNeighborhood("");
+    setZonePick(null);
+    filledZoneId.current = undefined;
     setFeeTouched(false);
     setPaymentMethod("pix");
     setCutlery("nenhum");
@@ -139,7 +160,7 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
   const submit = () => {
     if (submitting) return;
     setDone(null);
-    const form: ManualOrderForm = { source, customerName, customerPhone, deliveryType, street, houseNumber, neighborhood, deliveryFee: deliveryType === "entrega" ? feeValue : 0, paymentMethod, cutlery, chopstickAdapter, notes };
+    const form: ManualOrderForm = { source, customerName, customerPhone, deliveryType, street, houseNumber, neighborhood: zone?.name ?? neighborhood, deliveryFee: deliveryType === "entrega" ? feeValue : 0, paymentMethod, cutlery, chopstickAdapter, notes };
     const result = buildManualOrderPayload(lines, form);
     if (!result.ok) { setError(result.error); return; }
     setError(null);
@@ -291,14 +312,15 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
               {deliveryType === "entrega" && (
                 <div className="mt-3 space-y-3">
                   <input type="text" aria-label="Rua" value={street} maxLength={150} onChange={(event) => { setStreet(event.target.value); touch(); }} placeholder="Rua / avenida" className={inputClass} />
-                  <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-3">
+                  <div className={zonesOn ? "" : "grid grid-cols-[110px_minmax(0,1fr)] gap-3"}>
                     <input type="text" aria-label="Número" value={houseNumber} maxLength={20} onChange={(event) => { setHouseNumber(event.target.value); touch(); }} placeholder="Nº (ou s/n)" className={inputClass} />
-                    <input type="text" aria-label="Bairro" value={neighborhood} maxLength={80} onChange={(event) => { setNeighborhood(event.target.value); touch(); }} placeholder="Bairro" className={inputClass} />
+                    {!zonesOn && <input type="text" aria-label="Bairro" value={neighborhood} maxLength={80} onChange={(event) => { setNeighborhood(event.target.value); touch(); }} placeholder="Bairro" className={inputClass} />}
                   </div>
+                  {zonesOn && <ZonePicker zones={zoneOptions} pick={zone?.id ?? null} text={neighborhood} dark inputClassName={inputClass} allowOutside={false} onText={(value) => { setNeighborhood(value); setZonePick(null); touch(); }} onPick={(value) => { setZonePick(value); touch(); }} />}
                   <div>
                     <label htmlFor="manual-fee" className={labelClass}>Taxa de entrega (R$)</label>
-                    <input id="manual-fee" type="text" inputMode="decimal" value={feeDraft} onChange={(event) => { setFeeDraft(event.target.value); setFeeTouched(true); touch(); }} className={`mt-1.5 ${inputClass}`} />
-                    <p className="mt-1 text-[11px] text-white/40">Já vem com o valor base ({money(defaultFee)}). Se for longe, troque pelo valor combinado com o cliente.</p>
+                    <input id="manual-fee" type="text" inputMode="decimal" value={feeDraft} onChange={(event) => { setFeeDraft(event.target.value); setFeeTouched(true); filledZoneId.current = zoneId; touch(); }} className={`mt-1.5 ${inputClass}`} />
+                    <p className="mt-1 text-[11px] text-white/40">{zone ? `Taxa do bairro ${zone.name}: ${money(zone.price)}. Pode trocar se combinar outro valor.` : `Já vem com o valor base (${money(baseFee)}). Se for longe, troque pelo valor combinado com o cliente.`}</p>
                   </div>
                 </div>
               )}
