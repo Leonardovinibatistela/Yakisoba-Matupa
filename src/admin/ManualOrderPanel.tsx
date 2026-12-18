@@ -4,7 +4,7 @@ import type { CustomMenuItem } from "../customItems";
 import type { DailyCombo } from "../dailyCombos";
 import { flatDeliveryFee, type DeliveryFeeConfig } from "../deliveryFeeRule";
 import { arrangeSections, type MenuLayout } from "../menuLayout";
-import { findExactZone, offeredZones, zonesActive, zonesTestFromBrowser, type ZonesConfig } from "../deliveryZones";
+import { OUTSIDE_PICK, findExactZone, offeredZones, quoteZone, zonesActive, zonesTestFromBrowser, type ZonesConfig } from "../deliveryZones";
 import ZonePicker from "../ZonePicker";
 import { toMenuSection, type CustomSection } from "../customSections";
 import { newOrderId, registerOrderWithRetry } from "../orders";
@@ -63,7 +63,17 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
   const [zonePick, setZonePick] = useState<string | null>(null);
   const zone = zoneOptions.find((candidate) => candidate.id === zonePick) ?? (zonePick === null ? findExactZone(zoneOptions, neighborhood) : undefined);
   const baseFee = flatDeliveryFee(deliveryFeeConfig);
-  const defaultFee = zone?.price ?? baseFee;
+  // Bairro que não está na lista: a mesma regra do site (valor de fora da lista, ou nada quando é "não entregar").
+  const outsideQuote = zonesOn ? quoteZone(zones, OUTSIDE_PICK) : null;
+  const outsideFee = outsideQuote?.kind === "outside" ? outsideQuote.fee : null;
+  const defaultFee = zone?.price ?? outsideFee ?? baseFee;
+  const feeHint = zone
+    ? `Taxa do bairro ${zone.name}: ${money(zone.price)}. Pode trocar se combinar outro valor.`
+    : outsideFee !== null
+      ? `Já vem com o valor de fora da lista (${money(outsideFee)}). Escolha o bairro na lista pra usar a taxa dele.`
+      : zonesOn
+        ? `Fora da lista o site não entrega: combine o valor com o cliente e escreva aqui. O campo começa com o valor base (${money(baseFee)}).`
+        : `Já vem com o valor base (${money(baseFee)}). Se for longe, troque pelo valor combinado com o cliente.`;
   const [feeDraft, setFeeDraft] = useState(() => toDraft(defaultFee));
   const [feeTouched, setFeeTouched] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("pix");
@@ -320,7 +330,7 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
                   <div>
                     <label htmlFor="manual-fee" className={labelClass}>Taxa de entrega (R$)</label>
                     <input id="manual-fee" type="text" inputMode="decimal" value={feeDraft} onChange={(event) => { setFeeDraft(event.target.value); setFeeTouched(true); filledZoneId.current = zoneId; touch(); }} className={`mt-1.5 ${inputClass}`} />
-                    <p className="mt-1 text-[11px] text-white/40">{zone ? `Taxa do bairro ${zone.name}: ${money(zone.price)}. Pode trocar se combinar outro valor.` : `Já vem com o valor base (${money(baseFee)}). Se for longe, troque pelo valor combinado com o cliente.`}</p>
+                    <p className="mt-1 break-words text-[11px] text-white/40">{feeHint}</p>
                   </div>
                 </div>
               )}

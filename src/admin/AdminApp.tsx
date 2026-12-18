@@ -1248,7 +1248,7 @@ function Dashboard({ user }: { user: User }) {
 
         {activeTab === "entregas" && deliveryZonesAllowed && (
           <div className="mt-6">
-            <p className="text-xs leading-relaxed text-white/50">A taxa por km antiga continua em Cardápio &gt; Taxa de entrega e deixa de valer quando a taxa por bairro estiver ligada.</p>
+            <p className="text-xs leading-relaxed text-white/50">A taxa por km antiga continua em Cardápio &gt; Taxa de entrega e deixa de valer no site quando a taxa por bairro estiver ligada.</p>
             <DeliveryZonesPanel config={deliveryZones} onSave={saveDeliveryZones} />
           </div>
         )}

@@ -80,7 +80,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
       <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Taxa de entrega</p>
       <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-.03em]">Taxa por bairro</h2>
       <p className="mt-1.5 text-sm text-white/50">O cliente escolhe o bairro numa lista e a taxa aparece sozinha, sem pedir localização. Só aparecem pro cliente os bairros com valor preenchido.</p>
-      <p className="mt-1.5 text-sm text-white/50">Primeiro coloque o valor de cada bairro, depois marque "Cobrar pelo bairro" e toque em Salvar.</p>
+      <p className="mt-1.5 text-sm text-white/50">Pra ligar basta o valor de um bairro. Quem mora em bairro sem valor escolhe "Meu bairro não está na lista" e {fallbackText ? `paga ${fallbackText}` : "não consegue pedir entrega pelo site"}. Depois marque "Cobrar pelo bairro" e toque em Salvar.</p>
 
       {config === undefined ? <p className="mt-4 text-sm text-white/45">Carregando…</p> : (
         <>
@@ -93,7 +93,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
           </label>
 
           {unpriced.length > 0 && (
-            <p role="status" className="mt-3 rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2.5 text-sm text-amber-200">
+            <p role="status" className="mt-3 break-words rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2.5 text-sm text-amber-200">
               <strong>{drafts.enabled ? "Atenção, tem bairro sem valor" : "Preencha os valores antes de ligar"} ({unpriced.length}){unpricedNames && ":"}</strong> {unpricedNames}
               <span className="mt-1 block text-xs">Bairro sem valor não aparece pro cliente{fallbackText ? `: quem mora lá paga ${fallbackText}, o valor de fora da lista` : ""}.</span>
             </p>
@@ -155,7 +155,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
             {saved && !dirty && <span role="status" className="text-xs font-bold text-emerald-300">✓ Salvo{drafts.enabled ? " — o site já usa esses valores" : " (desligado: o site continua como está)"}</span>}
             {dirty && !error && <span className="text-xs text-white/45">Tem alteração ainda não salva.</span>}
           </div>
-          {error && <p role="alert" className="mt-2 text-xs font-semibold text-red-400">{error}</p>}
+          {error && <p role="alert" className="mt-2 break-words text-xs font-semibold text-red-400">{error}</p>}
         </>
       )}
     </div>
