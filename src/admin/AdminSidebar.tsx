@@ -100,7 +100,8 @@ export default function AdminSidebar<Id extends string>({ children, ...menu }: P
       desktop.removeEventListener("change", closeOnDesktop);
       root.style.overflow = previousOverflow;
       dialog.close();
-      menuButton?.focus({ preventScroll: true });
+      // Se a tela virou "computador" com a gaveta aberta, o botão está escondido: não mexe no foco.
+      if (menuButton?.getClientRects().length) menuButton.focus({ preventScroll: true });
     };
   }, [open]);
 
@@ -110,15 +111,17 @@ export default function AdminSidebar<Id extends string>({ children, ...menu }: P
   };
 
   return (
-    // Estas variáveis são lidas pelos painéis de dentro: a barra fixa do pedido manual não passa por baixo do menu, a rolagem
-    // automática não esconde o título atrás da barra do topo e, em tela de 1024 a 1279 px, a coluna "Itens do pedido" fica mais
+    // Estas variáveis são lidas pelos painéis de dentro: a barra fixa do pedido manual não passa por baixo do menu
+    // e, em tela de 1024 a 1279 px, a coluna "Itens do pedido" fica mais
     // estreita pra lista de pratos não espremer e o "Top 5" da Visão geral desce pra baixo (senão o faturamento vaza do cartão);
     // o "Ver um dia" do Financeiro fica em 2 colunas (senão o valor quebra no meio).
-    <div className="bg-[#100d0c] [--admin-topbar-h:56px] lg:flex lg:[--admin-sidebar-w:248px] lg:[--admin-topbar-h:0px] lg:max-xl:[--admin-order-col:340px] lg:max-xl:[--admin-period-cols:minmax(0,1fr)] lg:max-xl:[--admin-day-cols:repeat(2,minmax(0,1fr))]">
+    <div className="bg-[#100d0c] lg:flex lg:[--admin-sidebar-w:248px] lg:max-xl:[--admin-order-col:340px] lg:max-xl:[--admin-period-cols:minmax(0,1fr)] lg:max-xl:[--admin-day-cols:repeat(2,minmax(0,1fr))]">
       <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-[#171211] lg:flex">
         <Menu {...menu} />
       </aside>
-      <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-white/10 bg-[#171211] px-3 lg:hidden">
+      {/* Enquanto a barra existe (abaixo de 1024 px), a página reserva o espaço dela na rolagem: o que recebe foco ou é rolado
+          até a vista não fica escondido atrás. 64 px = 56 da barra + 8 do contorno de foco. */}
+      <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-white/10 bg-[#171211] px-3 lg:hidden max-lg:[html:has(&)]:scroll-pt-16">
         <button ref={menuButtonRef} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-white/20 px-4 text-sm font-bold text-white">
           <Icon path="M4 6h16M4 12h16M4 18h16" />
           Menu
