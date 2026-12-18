@@ -14,6 +14,9 @@ export type DeliveryFeeConfig = {
   maxKm: number | null;
 };
 
+/** Cobrança por km (GPS do cliente) retirada do painel em 18/12/2026: a loja cobra pela taxa por bairro (aba Entregas). Fica desligada de vez; o código continua aqui só pra poder voltar. */
+export const DISTANCE_FEE_ENABLED: boolean = false;
+
 /** Taxa de antes de existir esse recurso — vale enquanto o admin não configurar nada. */
 export const LEGACY_FLAT_FEE = 7;
 /** Mesmo teto que as regras do Firestore aceitam num pedido (firestore.rules). */

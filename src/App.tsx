@@ -29,7 +29,7 @@ import { subscribeTopItems } from "./topItemsStore";
 import { subscribeMenuLayout } from "./menuLayoutStore";
 import { toMenuSection, type CustomSection } from "./customSections";
 import { subscribeCustomSections } from "./customSectionsStore";
-import { LEGACY_FLAT_FEE, computeDeliveryFee, describeDeliveryRule, estimateRoadKm, flatDeliveryFee, isBeyondMaxKm, type DeliveryFeeConfig } from "./deliveryFeeRule";
+import { DISTANCE_FEE_ENABLED, LEGACY_FLAT_FEE, computeDeliveryFee, describeDeliveryRule, estimateRoadKm, flatDeliveryFee, isBeyondMaxKm, type DeliveryFeeConfig } from "./deliveryFeeRule";
 import { MAX_HOUSE_NUMBER, MAX_STREET, OUTSIDE_PICK, findExactZone, offeredZones, quoteZone, zoneLocation, zonesActive, zonesTestFromBrowser, type OfferedZone, type ZoneQuote, type ZonesConfig } from "./deliveryZones";
 import { subscribeDeliveryZones } from "./deliveryZonesStore";
 import ZonePicker from "./ZonePicker";
@@ -463,7 +463,7 @@ export default function App() {
     seenZoneFee.current = pick !== null && zoneFee !== null ? { pick, fee: zoneFee } : null;
     setZoneFeeChanged(seen !== null && seen.pick === pick && zoneFee !== null && seen.fee !== zoneFee);
   }, [pick, zoneFee]);
-  const distanceConfig = !zonesOn && feeConfig !== null && feeConfig.enabled ? feeConfig : null;
+  const distanceConfig = DISTANCE_FEE_ENABLED && !zonesOn && feeConfig !== null && feeConfig.enabled ? feeConfig : null;
   const flatFee = flatDeliveryFee(feeConfig);
   const quotedKm = geo.status === "ok" ? geo.km : null;
   const outOfRange = distanceConfig !== null && quotedKm !== null && isBeyondMaxKm(quotedKm, distanceConfig);

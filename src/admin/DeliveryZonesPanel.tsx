@@ -88,7 +88,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
             <input type="checkbox" checked={drafts.enabled} disabled={!drafts.enabled && priced === 0} onChange={(event) => edit({ enabled: event.target.checked })} className="mt-0.5 h-5 w-5 shrink-0 accent-[#ff5a19]" />
             <span>
               <span className="block text-sm font-bold text-white">Cobrar pelo bairro</span>
-              <span className="mt-0.5 block text-xs text-white/50">{drafts.enabled ? "Ligado: vale no lugar da taxa fixa e da cobrança por km." : priced === 0 ? "Desligado. Pra ligar, coloque o valor de pelo menos um bairro." : "Desligado: o site continua como está."}</span>
+              <span className="mt-0.5 block text-xs text-white/50">{drafts.enabled ? "Ligado: bairro com valor cobra o valor dele; os outros pagam o valor padrão." : priced === 0 ? "Desligado. Pra ligar, coloque o valor de pelo menos um bairro." : "Desligado: o site continua como está."}</span>
             </span>
           </label>
 

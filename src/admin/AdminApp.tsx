@@ -22,13 +22,12 @@ import { setEmergencyPause, subscribeEmergencyPauseInfo } from "../emergencyPaus
 import { setManualOpen, subscribeManualOpen } from "../manualOpen";
 import { setManualClose, subscribeManualClose } from "../manualClose";
 import type { ManualCloseInfo } from "../manualCloseRule";
-import { setDeliveryFeeConfig, subscribeDeliveryFeeConfig } from "../deliveryFee";
+import { subscribeDeliveryFeeConfig } from "../deliveryFee";
 import type { DeliveryFeeConfig } from "../deliveryFeeRule";
-import DeliveryFeePanel from "./DeliveryFeePanel";
 import DeliveryZonesPanel from "./DeliveryZonesPanel";
 import TutorialsPanel from "./TutorialsPanel";
 import { saveDeliveryZones, subscribeDeliveryZones } from "../deliveryZonesStore";
-import { zonesActive, type ZonesConfig } from "../deliveryZones";
+import type { ZonesConfig } from "../deliveryZones";
 import CheckoutExtrasPanel from "./CheckoutExtrasPanel";
 import { saveCheckoutExtras, subscribeCheckoutExtras } from "../checkoutExtrasStore";
 import { CHECKOUT_EXTRAS_FOR_EVERYONE, type CheckoutExtra } from "../checkoutExtras";
@@ -1255,7 +1254,6 @@ function Dashboard({ user }: { user: User }) {
 
         {activeTab === "entregas" && deliveryZonesAllowed && (
           <div className="mt-6">
-            <p className="text-xs leading-relaxed text-white/50">A taxa por km antiga continua em Cardápio &gt; Taxa de entrega e deixa de valer no site quando a taxa por bairro estiver ligada.</p>
             <DeliveryZonesPanel config={deliveryZones} onSave={saveDeliveryZones} />
           </div>
         )}
@@ -1344,7 +1342,6 @@ function Dashboard({ user }: { user: User }) {
           </div>
         </div>
         {(isDeveloper || CHECKOUT_EXTRAS_FOR_EVERYONE) && <CheckoutExtrasPanel extras={checkoutExtras} onSave={saveCheckoutExtras} />}
-        <DeliveryFeePanel config={deliveryFeeConfig} onSave={setDeliveryFeeConfig} zonesOn={zonesActive(deliveryZones ?? null, false)} />
         <div className="mt-10 rounded-2xl border border-white/10 bg-[#171211] p-6">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Cardápio</p>
           <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-.03em]">Preços e disponibilidade</h2>
