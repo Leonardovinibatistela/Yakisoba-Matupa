@@ -123,7 +123,7 @@ function DaySkeleton() {
     <div role="status" className="mt-4 space-y-3">
       <p className="text-sm text-white/55">Buscando os pedidos desse dia…</p>
       <div className="h-24 rounded-2xl bg-white/[0.06] motion-safe:animate-pulse" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((index) => <div key={index} className="h-28 rounded-xl bg-white/[0.06] motion-safe:animate-pulse" />)}</div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-[var(--admin-day-cols,repeat(4,minmax(0,1fr)))]">{[0, 1, 2, 3].map((index) => <div key={index} className="h-28 rounded-xl bg-white/[0.06] motion-safe:animate-pulse" />)}</div>
     </div>
   );
 }
@@ -181,7 +181,7 @@ export default function DayBreakdownCard({ picker, aside }: { picker: DayPicker;
         </div>
 
         <div>
-          <div className={`grid grid-cols-2 gap-3 ${hasUnknownPayment ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+          <div className={`grid grid-cols-2 gap-3 ${hasUnknownPayment ? "lg:grid-cols-[var(--admin-day-cols,repeat(5,minmax(0,1fr)))]" : "lg:grid-cols-[var(--admin-day-cols,repeat(4,minmax(0,1fr)))]"}`}>
             <PayCard label={PAY_LABELS.pix} cell={sales.byPayment.pix} totalOrders={total.orders} leader={payLeader === "pix"} />
             <PayCard label={PAY_LABELS.dinheiro} cell={sales.byPayment.dinheiro} totalOrders={total.orders} leader={payLeader === "dinheiro"} />
             <PayCard label={PAY_LABELS.cartao} cell={sales.byPayment.cartao} totalOrders={total.orders} />

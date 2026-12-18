@@ -178,14 +178,14 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
   const isYakiInstance = (cartId: string) => cartId.includes(INSTANCE_SEPARATOR) && catalog.sections.some((section) => section.allowsAddons && section.items.some((item) => item.id === yakiBase(cartId)));
 
   return (
-    <div ref={topRef} className="mt-10 scroll-mt-4 rounded-2xl border border-white/10 bg-[#171211] p-4 pb-28 sm:p-6 sm:pb-28">
+    <div ref={topRef} className="mt-10 scroll-mt-[calc(var(--admin-topbar-h,0px)+1rem)] rounded-2xl border border-white/10 bg-[#171211] p-4 pb-28 sm:p-6 sm:pb-28">
       <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Pedido manual</p>
       <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-.03em]">Lançar pedido de telefone, WhatsApp ou balcão</h2>
       <p className="mt-1.5 text-sm text-white/50">Escolha os itens, preencha os dados e registre. O pedido entra igual ao do site: toca o sininho, imprime (se a impressora estiver ligada), desconta o estoque e entra no Financeiro. Funciona mesmo com o site fechado.</p>
 
       {done && <p role="status" className="mt-4 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-200">✓ Pedido #{done.orderNumber} registrado — {money(done.total)}. Já aparece na Cozinha e na "Visão geral".</p>}
 
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,var(--admin-order-col,420px))]">
         <div>
           <label htmlFor="manual-search" className={labelClass}>Buscar item</label>
           <input id="manual-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ex: frango, combinado, coca…" className={`mt-1.5 ${inputClass}`} />
@@ -214,7 +214,7 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
           </div>
         </div>
 
-        <div ref={orderColumnRef} className="scroll-mt-4 space-y-5 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-7.5rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
+        <div ref={orderColumnRef} className="scroll-mt-[calc(var(--admin-topbar-h,0px)+1rem)] space-y-5 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-7.5rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
           <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
             <p className={labelClass}>Itens do pedido</p>
             {lines.length === 0 ? <p className="mt-2 text-sm text-white/40">Nada escolhido ainda.</p> : (
@@ -329,7 +329,7 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
         </div>
       </div>
       {/* Barra fixa: total e "Registrar pedido" ficam sempre visíveis, sem precisar rolar até o fim do formulário. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/15 bg-[#171211]/95 backdrop-blur">
+      <div className="fixed bottom-0 left-[var(--admin-sidebar-w,0px)] right-0 z-30 border-t border-white/15 bg-[#171211]/95 backdrop-blur">
         <div className="mx-auto max-w-5xl px-5 py-3 sm:px-8">
           {error && <p role="alert" className="mb-2 text-xs font-semibold leading-relaxed text-red-400">{error}</p>}
           <div className="flex items-center justify-between gap-3">

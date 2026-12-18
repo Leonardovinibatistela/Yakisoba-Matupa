@@ -49,6 +49,8 @@ import ImportPanel from "./ImportPanel";
 import { fetchBackup, fetchOrders } from "./backupData";
 import { isBackupOverdue } from "./backupFormat";
 import ShoppingList from "./ShoppingList";
+import AdminSidebar from "./AdminSidebar";
+import { buildSidebarGroups } from "./adminSidebarLogic";
 import KitchenWorkspace from "./KitchenWorkspace";
 import { isKitchenLocked, resetKitchenLock } from "./kitchenLock";
 import { subscribeConnection } from "./connectionHealth";
@@ -85,6 +87,9 @@ const DRIVER_COPY_FOR_STAFF = true;
 // O quadro "Ver um dia" no topo do Financeiro (escolhe o dia e mostra entrega x retirada e Pix/dinheiro/cartão) nasce visível só pra quem cuida
 // do sistema. Pra liberar pra equipe da loja, troque pra true — só depois do OK do desenvolvedor.
 const FINANCEIRO_DAY_FOR_STAFF = true; // liberado pra equipe em 10/12/2026, com o OK do desenvolvedor
+// Menu lateral (no celular, gaveta "☰ Menu") no lugar da barra de abas de cima. Nasce visível só pra quem cuida do sistema.
+// Pra liberar pra equipe da loja, troque pra true — só depois do OK do desenvolvedor.
+const SIDEBAR_FOR_STAFF = false;
 const DEVELOPER_TAB_IDS: AdminTab[] = [
   "backup",
   "importar",
@@ -179,6 +184,7 @@ function Dashboard({ user }: { user: User }) {
   const driverCopyAllowed = isDeveloper || DRIVER_COPY_FOR_STAFF;
   const financeiroDayAllowed = isDeveloper || FINANCEIRO_DAY_FOR_STAFF;
   const manualOrderAllowed = isDeveloper || MANUAL_ORDER_TAB_FOR_STAFF;
+  const sidebarOn = isDeveloper || SIDEBAR_FOR_STAFF;
   // Aparelho travado na Cozinha: só aquela tela aparece (sem faturamento, financeiro, estoque…) até digitar a senha.
   const [kitchenLocked, setKitchenLocked] = useState(() => kitchenAllowed && isKitchenLocked());
   const [activeTab, setActiveTab] = useState<AdminTab>("visao");
@@ -967,10 +973,10 @@ function Dashboard({ user }: { user: User }) {
     </div>
   );
 
-  return (
+  const page = (
     <div className="min-h-screen bg-[#100d0c] px-5 py-8 text-white sm:px-8">
       {newVersionReady && <div role="status" className="mx-auto mb-5 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-400/40 bg-sky-500/10 px-4 py-3"><p className="text-sm font-bold text-sky-200">🔄 Tem uma versão nova do painel. Atualize pra usar as melhorias.</p><button type="button" onClick={() => window.location.reload()} className="rounded-full bg-sky-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-sky-400">Atualizar agora</button></div>}
-      {saveError && <div className="sticky top-3 z-50 mx-auto mb-5 max-w-5xl rounded-2xl border border-red-400/40 bg-[#2a1210] p-4 shadow-lg"><div className="flex items-start justify-between gap-3"><p className="whitespace-pre-line text-sm font-bold text-red-300">⚠️ {saveError}</p><button type="button" onClick={() => setSaveError(null)} className="shrink-0 rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/70 hover:border-white/35 hover:text-white">Fechar</button></div></div>}
+      {saveError && <div className={`sticky ${sidebarOn ? "top-[68px] lg:top-3" : "top-3"} z-50 mx-auto mb-5 max-w-5xl rounded-2xl border border-red-400/40 bg-[#2a1210] p-4 shadow-lg`}><div className="flex items-start justify-between gap-3"><p className="whitespace-pre-line text-sm font-bold text-red-300">⚠️ {saveError}</p><button type="button" onClick={() => setSaveError(null)} className="shrink-0 rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/70 hover:border-white/35 hover:text-white">Fechar</button></div></div>}
       <div className="mx-auto max-w-5xl">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 max-w-full">
@@ -1050,13 +1056,13 @@ function Dashboard({ user }: { user: User }) {
         })()}
         {emergencyPaused && <div role="alert" className="mt-5 rounded-2xl border border-red-400/50 bg-red-500/10 px-4 py-3 text-sm font-bold text-red-200">⏸️ O site está PAUSADO{pausedSinceLabel ? ` desde ${pausedSinceLabel}` : ""} — ninguém consegue finalizar pedido. Clique em "Pausado — reativar" (no topo) pra voltar a receber.</div>}
 
-        <div className="mt-6 flex gap-1.5 overflow-x-auto rounded-full border border-white/10 bg-[#171211] p-1.5">
+        {!sidebarOn && <div className="mt-6 flex gap-1.5 overflow-x-auto rounded-full border border-white/10 bg-[#171211] p-1.5">
           {ADMIN_TABS.filter((tab) => !DEVELOPER_TAB_IDS.includes(tab.id) || isDeveloper).map((tab) => (
             <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${activeTab === tab.id ? "bg-[#ff5a19] text-white" : "text-white/55 hover:text-white"}`}>
               {tab.id === "backup" && isBackupOverdue(lastBackupAt, new Date()) ? "Backup ⚠️" : tab.label}
             </button>
           ))}
-        </div>
+        </div>}
 
         {activeTab === "visao" && (orders ? <>
         <PeriodSection title="Hoje" orders={todayOrders} />
@@ -1597,6 +1603,19 @@ function Dashboard({ user }: { user: User }) {
       </div>
     </div>
   );
+
+  if (!sidebarOn) return page;
+
+  return (
+    <AdminSidebar
+      groups={buildSidebarGroups(ADMIN_TABS, { isDeveloper, developerTabIds: DEVELOPER_TAB_IDS, backupOverdue: isBackupOverdue(lastBackupAt, new Date()) })}
+      activeId={activeTab}
+      // Sem a barra no topo, dá pra trocar de aba lá do fim da página: a aba nova começa do alto.
+      onSelect={(id) => { if (id !== activeTab) window.scrollTo(0, 0); setActiveTab(id); }}
+    >
+      {page}
+    </AdminSidebar>
+  );
 }
 
 function PlusIconAdmin() { return <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>; }
@@ -1607,7 +1626,7 @@ function PeriodSection({ title, orders, monthLabel }: { title: string; orders: O
   return (
     <div className="mt-8">
       <h2 className="font-display text-xl font-extrabold tracking-[-.03em]">{title}{monthLabel ? <span className="ml-2 text-sm font-medium text-white/40">({monthLabel})</span> : null}</h2>
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_300px]">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[var(--admin-period-cols,1fr_300px)]">
         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
           <StatCard label="Faturamento" value={formatTotal(revenue)} />
           <StatCard label="Pedidos" value={String(orders.length)} highlight />
