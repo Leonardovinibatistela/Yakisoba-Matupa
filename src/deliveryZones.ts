@@ -1,5 +1,5 @@
 // Taxa de entrega por bairro. Só regra — nada de Firebase nem de tela aqui, pra dar pra testar sozinho.
-// O dono cadastra os bairros e os valores no painel (Cardápio); o cliente escolhe o bairro e a taxa aparece sozinha.
+// O dono cadastra os bairros e os valores no painel (aba Entregas); o cliente escolhe o bairro e a taxa aparece sozinha.
 // A tabela fica num documento de leitura pública: só nomes de bairro e preços, nunca dado de cliente.
 
 export type Zone = { id: string; name: string; /** null = sem preço ainda: não aparece pro cliente. */ price: number | null; aliases?: string[]; hidden?: boolean };

@@ -71,7 +71,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
   const priced = drafts.rows.filter((row) => !row.hidden && row.price.trim() !== "").length;
 
   return (
-    <div className="mt-10 rounded-2xl border border-white/10 bg-[#171211] p-4 sm:p-6">
+    <div className="mt-3 rounded-2xl border border-white/10 bg-[#171211] p-4 sm:p-6">
       <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Taxa de entrega</p>
       <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-.03em]">Taxa por bairro</h2>
       <p className="mt-1.5 text-sm text-white/50">O cliente escolhe o bairro numa lista e a taxa aparece sozinha, sem pedir localização. Só aparecem pro cliente os bairros com valor preenchido.</p>

@@ -1246,6 +1246,13 @@ function Dashboard({ user }: { user: User }) {
 
         {activeTab === "importar" && isDeveloper && <ImportPanel ingredients={ingredients} recipes={recipes} catalog={itemCatalog} onAddIngredient={addIngredient} onSetReferenceCost={setIngredientReferenceCost} onSetRecipe={setRecipe} />}
 
+        {activeTab === "entregas" && deliveryZonesAllowed && (
+          <div className="mt-6">
+            <p className="text-xs leading-relaxed text-white/50">A taxa por km antiga continua em Cardápio &gt; Taxa de entrega e deixa de valer quando a taxa por bairro estiver ligada.</p>
+            <DeliveryZonesPanel config={deliveryZones} onSave={saveDeliveryZones} />
+          </div>
+        )}
+
         {activeTab === "estoque" && (
           <div className="space-y-8">
             <IngredientsPanel ingredients={ingredients} ingredientPurchases={ingredientPurchases} recipes={recipes} onRenameIngredient={renameIngredient} onAddIngredient={addIngredient} onRegisterPurchase={registerPurchase} onAdjustStock={adjustStock} onSetMinStock={setMinStock} onSetCategory={setIngredientCategory} onDeleteIngredient={deleteIngredient} onEditPurchase={editPurchase} onDeletePurchase={deletePurchase} />
@@ -1329,7 +1336,6 @@ function Dashboard({ user }: { user: User }) {
         </div>
         {(isDeveloper || CHECKOUT_EXTRAS_FOR_EVERYONE) && <CheckoutExtrasPanel extras={checkoutExtras} onSave={saveCheckoutExtras} />}
         <DeliveryFeePanel config={deliveryFeeConfig} onSave={setDeliveryFeeConfig} zonesOn={zonesActive(deliveryZones ?? null, false)} />
-        {deliveryZonesAllowed && <DeliveryZonesPanel config={deliveryZones} onSave={saveDeliveryZones} />}
         <div className="mt-10 rounded-2xl border border-white/10 bg-[#171211] p-6">
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Cardápio</p>
           <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-.03em]">Preços e disponibilidade</h2>
