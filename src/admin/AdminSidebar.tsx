@@ -8,6 +8,7 @@ const ICONS: Record<string, string> = {
   cardapio: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   combos: "M12 3l2.7 5.6 6.1.8-4.4 4.3 1.1 6.1-5.5-3-5.5 3 1.1-6.1-4.4-4.3 6.1-.8z",
   estoque: "M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8",
+  entregas: "M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   financeiro: "M12 2v20M17 6H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6",
   backup: "M12 3v12M7 10l5 5 5-5M5 21h14",
   importar: "M12 15V3M7 8l5-5 5 5M5 21h14",

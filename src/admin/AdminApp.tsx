@@ -65,7 +65,7 @@ const plainLabel = (label: string) => label.replace(/^[^\p{L}]+/u, "");
 
 // Abas do painel — só organiza como as coisas aparecem na tela (menos
 // rolagem, cada assunto na sua página). Não mexe em nenhum dado.
-type AdminTab = "visao" | "cozinha" | "cardapio" | "combos" | "estoque" | "financeiro" | "backup" | "importar";
+type AdminTab = "visao" | "cozinha" | "cardapio" | "combos" | "estoque" | "entregas" | "financeiro" | "backup" | "importar";
 const PAYMENT_METHOD_LABELS: Record<string, string> = { pix: "Pix", cartao: "Crédito", debito: "Débito", dinheiro: "Dinheiro" };
 
 // As abas Backup e Importar só aparecem pra quem cuida do sistema (é só a tela que some — quem administra o
@@ -93,13 +93,14 @@ const FINANCEIRO_DAY_FOR_STAFF = true; // liberado pra equipe em 10/12/2026, com
 // Menu lateral (no celular, gaveta "☰ Menu") no lugar da barra de abas de cima. Nasce visível só pra quem cuida do sistema.
 // Pra liberar pra equipe da loja, troque pra true — só depois do OK do desenvolvedor.
 const SIDEBAR_FOR_STAFF = false;
-// A "Taxa por bairro" (aba Cardápio, logo depois da taxa por km) nasce desligada e a edição aparece só pra quem cuida do sistema. Pra liberar
-// pra equipe da loja, troque pra true — só depois do OK do desenvolvedor.
-const DELIVERY_ZONES_FOR_STAFF = false;
+// A aba "Entregas" (valor da taxa de cada bairro). A cobrança por bairro continua desligada até alguém ligar lá dentro.
+// Pra voltar a mostrar só pra quem cuida do sistema, troque pra false.
+const DELIVERY_ZONES_FOR_STAFF = true; // liberada pra equipe em 18/12/2026, com o OK do desenvolvedor
 const DEVELOPER_TAB_IDS: AdminTab[] = [
   "backup",
   "importar",
   ...(KITCHEN_TAB_FOR_STAFF ? [] : (["cozinha"] as AdminTab[])),
+  ...(DELIVERY_ZONES_FOR_STAFF ? [] : (["entregas"] as AdminTab[])),
 ];
 
 const ADMIN_TABS: { id: AdminTab; label: string }[] = [
@@ -108,6 +109,7 @@ const ADMIN_TABS: { id: AdminTab; label: string }[] = [
   { id: "cardapio", label: "Cardápio" },
   { id: "combos", label: "Combos do dia" },
   { id: "estoque", label: "Estoque" },
+  { id: "entregas", label: "Entregas" },
   { id: "financeiro", label: "Financeiro" },
   { id: "backup", label: "Backup" },
   { id: "importar", label: "Importar" },
