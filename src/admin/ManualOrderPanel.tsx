@@ -326,7 +326,7 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
                     <input type="text" aria-label="Número" value={houseNumber} maxLength={20} onChange={(event) => { setHouseNumber(event.target.value); touch(); }} placeholder="Nº (ou s/n)" className={inputClass} />
                     {!zonesOn && <input type="text" aria-label="Bairro" value={neighborhood} maxLength={80} onChange={(event) => { setNeighborhood(event.target.value); touch(); }} placeholder="Bairro" className={inputClass} />}
                   </div>
-                  {zonesOn && <ZonePicker zones={zoneOptions} pick={zone?.id ?? null} text={neighborhood} dark inputClassName={inputClass} allowOutside={false} onText={(value) => { setNeighborhood(value); setZonePick(null); touch(); }} onPick={(value) => { setZonePick(value); touch(); }} />}
+                  {zonesOn && <ZonePicker zones={zoneOptions} pick={zone?.id ?? null} text={neighborhood} dark inputClassName={inputClass} outsideOption="never" onText={(value) => { setNeighborhood(value); setZonePick(null); touch(); }} onPick={(value) => { setZonePick(value); touch(); }} />}
                   <div>
                     <label htmlFor="manual-fee" className={labelClass}>Taxa de entrega (R$)</label>
                     <input id="manual-fee" type="text" inputMode="decimal" value={feeDraft} onChange={(event) => { setFeeDraft(event.target.value); setFeeTouched(true); filledZoneId.current = zoneId; touch(); }} className={`mt-1.5 ${inputClass}`} />

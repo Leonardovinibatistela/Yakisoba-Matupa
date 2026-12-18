@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { EMPTY_ZONES, MAX_ZONES, MAX_ZONE_NAME, addSuggestedZones, checkZones, newZoneId, normalizeZoneName, roundCents, type ZonesConfig } from "../deliveryZones";
+import { EMPTY_ZONES, MAX_ZONES, addSuggestedZones, aliasesAfterPick, checkZones, findExactZone, newZoneId, normalizeZoneName, roundCents, searchZones, zoneNameSuggestions, type Zone, type ZonesConfig } from "../deliveryZones";
+import ZoneNameField from "./ZoneNameField";
 import { SAVE_FAILED, formatMoney, parseNumber, toDraft, withTimeout } from "./stockFormat";
 
 const inputClass = "min-h-[44px] w-full rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[16px] text-white outline-none placeholder:text-white/30 focus:border-[#ff6b32] md:text-sm";
@@ -48,12 +49,21 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
   };
   const addSuggested = () => {
     const known = readDrafts(drafts).zones;
-    const added = addSuggestedZones(known).slice(known.length);
+    const added = addSuggestedZones(known, () => 0).slice(known.length); // mesmo id fixo que o cliente já conhece
     if (added.length === 0) { setError("Os bairros sugeridos já estão todos na lista."); return; }
     edit({ rows: [...drafts.rows, ...toRows(added)] });
   };
+  // As outras linhas da tabela: o que o campo "Bairro" sugere é a lista do cliente menos o que já está em outra linha.
+  const othersOf = (rowId: string) => readDrafts({ ...drafts, rows: drafts.rows.filter((row) => row.id !== rowId) }).zones;
+  const pickName = (row: Row, zone: Zone) => {
+    // A linha passa a ter o mesmo id fixo (b-nome-0000) que o cliente já usa pra esse bairro: se ele estava com o pedido aberto, a escolha dele continua valendo depois de Salvar.
+    const id = zone.id.endsWith("-0000") && !drafts.rows.some((other) => other.id === zone.id && other.id !== row.id) ? zone.id : row.id;
+    editRow(row.id, { id, name: zone.name, aliases: aliasesAfterPick(row.aliases, zone) });
+    setTimeout(() => document.getElementById(`zone-price-${id}`)?.focus(), 0); // já cai no valor
+  };
   const removeRow = (row: Row) => {
-    if (row.name.trim() && !window.confirm(`Tirar "${row.name.trim()}" da lista? Só vale depois de Salvar.`)) return;
+    const keeps = fallbackText ? " Se for um bairro da lista de sempre, ele continua aparecendo pro cliente pelo valor padrão: pra esconder de vez, use Ocultar." : "";
+    if (row.name.trim() && !window.confirm(`Tirar "${row.name.trim()}" da tabela? Só vale depois de Salvar.${keeps}`)) return;
     edit({ rows: drafts.rows.filter((candidate) => candidate.id !== row.id) });
   };
   const handleSave = () => {
@@ -79,8 +89,8 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
     <div className="mt-3 rounded-2xl border border-white/10 bg-[#171211] p-4 sm:p-6">
       <p className="text-xs font-bold uppercase tracking-[.18em] text-[#ff7c50]">Taxa de entrega</p>
       <h2 className="mt-1 font-display text-xl font-extrabold tracking-[-.03em]">Taxa por bairro</h2>
-      <p className="mt-1.5 text-sm text-white/50">O cliente escolhe o bairro numa lista e a taxa aparece sozinha, sem pedir localização. Só aparecem pro cliente os bairros com valor preenchido.</p>
-      <p className="mt-1.5 text-sm text-white/50">Pra ligar basta o valor de um bairro. Quem mora em bairro sem valor escolhe "Meu bairro não está na lista" e {fallbackText ? `paga ${fallbackText}` : "não consegue pedir entrega pelo site"}. Depois marque "Cobrar pelo bairro" e toque em Salvar.</p>
+      <p className="mt-1.5 text-sm text-white/50">{fallbackText ? `O cliente vê todos os bairros numa lista e a taxa aparece sozinha, sem pedir localização. O bairro que você colocar o valor cobra esse valor; todos os outros pagam ${fallbackText}.` : "O cliente escolhe o bairro numa lista e a taxa aparece sozinha, sem pedir localização. Só aparecem pro cliente os bairros com valor preenchido."}</p>
+      <p className="mt-1.5 text-sm text-white/50">{fallbackText ? "Cadastre só os bairros que ficam mais longe e devem custar mais: comece a escrever o nome e escolha na lista, que é a mesma que o cliente vê. Pra ligar basta o valor de um bairro. Depois marque \"Cobrar pelo bairro\" e toque em Salvar." : "Pra ligar basta o valor de um bairro. Quem mora em bairro sem valor não consegue pedir entrega pelo site. Depois marque \"Cobrar pelo bairro\" e toque em Salvar."}</p>
 
       {config === undefined ? <p className="mt-4 text-sm text-white/45">Carregando…</p> : (
         <>
@@ -92,27 +102,27 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
             </span>
           </label>
 
-          {unpriced.length > 0 && (
+          {unpriced.length > 0 && !fallbackText && (
             <p role="status" className="mt-3 break-words rounded-xl border border-amber-300/40 bg-amber-300/10 px-3 py-2.5 text-sm text-amber-200">
               <strong>{drafts.enabled ? "Atenção, tem bairro sem valor" : "Preencha os valores antes de ligar"} ({unpriced.length}){unpricedNames && ":"}</strong> {unpricedNames}
-              <span className="mt-1 block text-xs">Bairro sem valor não aparece pro cliente{fallbackText ? `: quem mora lá paga ${fallbackText}, o valor de fora da lista` : ""}.</span>
+              <span className="mt-1 block text-xs">Bairro sem valor não aparece pro cliente.</span>
             </p>
           )}
 
-          {drafts.rows.length === 0 && <p className="mt-4 rounded-xl border border-dashed border-white/15 p-4 text-sm text-white/55">Nenhum bairro ainda. Toque em "Adicionar bairros sugeridos" e depois coloque o valor de cada um.</p>}
+          {drafts.rows.length === 0 && <p className="mt-4 rounded-xl border border-dashed border-white/15 p-4 text-sm text-white/55">{fallbackText ? `Nenhum bairro com valor ainda. Toque em "＋ Adicionar bairro" e coloque o valor dos que devem custar mais. Depois de ligar, o cliente vê todos os bairros e quem não tiver valor paga ${fallbackText}.` : 'Nenhum bairro ainda. Toque em "Adicionar bairros sugeridos" e depois coloque o valor de cada um.'}</p>}
           <ul className="mt-4 space-y-2.5">
             {drafts.rows.map((row) => (
               <li key={row.id} className={`rounded-xl border border-white/10 p-3 ${row.hidden ? "bg-white/[0.02] opacity-70" : "bg-white/[0.04]"}`}>
-                <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1.2fr)]">
-                  <div>
+                <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1.2fr)]">
+                  <div className="col-span-2 sm:col-span-1">
                     <label htmlFor={`zone-name-${row.id}`} className={labelClass}>Bairro</label>
-                    <input id={`zone-name-${row.id}`} type="text" value={row.name} maxLength={MAX_ZONE_NAME} autoFocus={row.id === newRowId} onChange={(event) => editRow(row.id, { name: event.target.value })} className={`mt-1 ${inputClass}`} />
+                    <ZoneNameField id={`zone-name-${row.id}`} value={row.name} autoFocus={row.id === newRowId} className={`mt-1 ${inputClass}`} onChange={(text) => editRow(row.id, { name: text })} options={(query) => zoneNameSuggestions(othersOf(row.id), query)} inList={(text) => { const others = othersOf(row.id); return { exact: findExactZone(others, text) !== undefined, names: searchZones(others, text).map((zone) => zone.name) }; }} onPick={(zone) => pickName(row, zone)} />
                   </div>
                   <div>
                     <label htmlFor={`zone-price-${row.id}`} className={labelClass}>Taxa (R$)</label>
                     <input id={`zone-price-${row.id}`} type="text" inputMode="decimal" value={row.price} placeholder="—" onChange={(event) => editRow(row.id, { price: event.target.value })} className={`mt-1 ${inputClass}`} />
                   </div>
-                  <div className="col-span-2 sm:col-span-1">
+                  <div>
                     <label htmlFor={`zone-aliases-${row.id}`} className={labelClass}>Outros nomes (separe com vírgula)</label>
                     <input id={`zone-aliases-${row.id}`} type="text" value={row.aliases} placeholder="ex: jd das flores" onChange={(event) => editRow(row.id, { aliases: event.target.value })} className={`mt-1 ${inputClass}`} />
                   </div>
@@ -120,7 +130,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => editRow(row.id, { hidden: !row.hidden })} className={smallButton}>{row.hidden ? "👁 Mostrar" : "🙈 Ocultar"}</button>
                   <button type="button" onClick={() => removeRow(row)} className="min-h-[44px] rounded-full border border-red-400/30 px-4 text-xs font-bold text-red-300 transition hover:border-red-400/60 hover:bg-red-400/10">🗑 Remover</button>
-                  {row.hidden ? <span className="text-[11px] font-bold text-amber-300">Oculto: o cliente não vê</span> : row.price.trim() === "" && <span className="text-[11px] font-bold text-amber-300">Sem valor ainda: não aparece pro cliente</span>}
+                  {row.hidden ? <span className="text-[11px] font-bold text-amber-300">Oculto: o cliente não vê</span> : row.price.trim() === "" && <span className="text-[11px] font-bold text-amber-300">{fallbackText ? `Sem valor: paga ${fallbackText}` : "Sem valor ainda: não aparece pro cliente"}</span>}
                 </div>
               </li>
             ))}
@@ -131,8 +141,8 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
           </div>
 
           <fieldset className="mt-5 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-            <legend className={`px-1 ${labelClass}`}>Bairro que não está na lista</legend>
-            {([["block", "Não entregar pelo site", "O cliente é orientado a chamar a loja no WhatsApp ou retirar no local."], ["fee", "Cobrar um valor padrão", "O cliente escreve o bairro e paga esse valor. Atenção: ocultar um bairro NÃO impede a entrega; quem mora lá paga esse valor."]] as const).map(([mode, title, hint]) => (
+            <legend className={`px-1 ${labelClass}`}>Bairro sem valor</legend>
+            {([["block", "Não entregar pelo site", "Só os bairros com valor aparecem pro cliente. Nos outros ele é orientado a chamar a loja no WhatsApp ou retirar no local."], ["fee", "Cobrar um valor padrão", "O cliente vê todos os bairros. Os que você não preencher pagam esse valor. Atenção: ocultar um bairro NÃO impede a entrega; quem mora lá paga esse valor."]] as const).map(([mode, title, hint]) => (
               <label key={mode} className="flex min-h-[44px] cursor-pointer items-start gap-3 py-2">
                 <input type="radio" name="zones-outside" checked={drafts.outsideMode === mode} onChange={() => edit({ outsideMode: mode })} className="mt-0.5 h-5 w-5 shrink-0 accent-[#ff5a19]" />
                 <span>

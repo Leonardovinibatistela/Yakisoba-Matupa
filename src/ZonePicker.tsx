@@ -11,14 +11,18 @@ type Props = {
   onPick: (pick: string | null) => void;
   dark: boolean;
   inputClassName: string;
-  /** Mostra "Meu bairro não está na lista" (no pedido manual não precisa: o nome digitado já vale). */
-  allowOutside?: boolean;
+  /**
+   * Como escolher um bairro que não está na lista:
+   * "whenEmpty" = só quando o que foi digitado não acha nenhum bairro (aparece "Meu bairro é ..."); "always" = sempre o botão
+   * "Meu bairro não está na lista" (loja que não entrega pelo site em bairro sem valor); "never" = no pedido manual o nome digitado já vale.
+   */
+  outsideOption?: "whenEmpty" | "always" | "never";
 };
 
 const touchScreen = () => typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 
 /** Campo "Bairro" com busca e sugestões. A lista fica no fluxo da página (não flutua), pra gaveta do pedido não cortar. */
-export default function ZonePicker({ zones, pick, text, onText, onPick, dark, inputClassName, allowOutside = true }: Props) {
+export default function ZonePicker({ zones, pick, text, onText, onPick, dark, inputClassName, outsideOption = "always" }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -32,7 +36,8 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
   // Com um bairro já escolhido, abrir o campo mostra a lista inteira (pra trocar); enquanto digita, filtra.
   const query = !typed && picked && foldZone(text) === foldZone(picked.name) ? "" : text;
   const results = searchZones(zones, query);
-  const options = [...results.map((zone) => zone.id), ...(allowOutside ? [OUTSIDE_PICK] : [])];
+  const showOutside = outsideOption === "always" || (outsideOption === "whenEmpty" && results.length === 0 && foldZone(query) !== "");
+  const options = [...results.map((zone) => zone.id), ...(showOutside ? [OUTSIDE_PICK] : [])];
   const activeIndex = Math.min(active ?? Math.max(0, options.indexOf(pick ?? "")), options.length - 1);
   const optionId = (index: number) => `${id}-option-${index}`;
 
@@ -92,7 +97,7 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
       />
       {open && (
         <ul id={`${id}-list`} role="listbox" aria-label="Bairros" onMouseDown={(event) => event.preventDefault()} className={`mt-1 max-h-[40dvh] overflow-y-auto rounded-xl border py-1 ${dark ? "border-white/15 bg-[#261d1a] text-white" : "border-[#1d1714]/15 bg-white text-[#1d1714]"}`}>
-          {results.length === 0 && <li role="presentation" className={`px-3.5 py-2.5 text-sm ${muted}`}>Nenhum bairro encontrado.{!allowOutside && " Vale o nome que você escreveu."}</li>}
+          {results.length === 0 && <li role="presentation" className={`px-3.5 py-2.5 text-sm ${muted}`}>Nenhum bairro encontrado.{outsideOption === "never" && " Vale o nome que você escreveu."}</li>}
           {options.map((value, index) => {
             const zone = results[index];
             return (
@@ -100,7 +105,7 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
                 key={value} id={optionId(index)} role="option" aria-selected={value === pick} onClick={() => choose(value)} onMouseMove={() => setActive(index)}
                 className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 px-3.5 py-2 text-sm leading-snug ${index === activeIndex ? "bg-[#ff5a19]/15" : ""} ${zone ? "font-semibold" : `border-t font-bold ${accent} ${dark ? "border-white/10" : "border-[#1d1714]/10"}`}`}
               >
-                <span className="min-w-0 break-words">{zone ? zone.name : "Meu bairro não está na lista"}</span>
+                <span className="min-w-0 break-words">{zone ? zone.name : outsideOption === "whenEmpty" ? `Meu bairro é “${text.trim()}”` : "Meu bairro não está na lista"}</span>
                 {value === pick && <span aria-hidden="true" className={accent}>✓</span>}
               </li>
             );

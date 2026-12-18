@@ -2,9 +2,9 @@
 // O dono cadastra os bairros e os valores no painel (aba Entregas); o cliente escolhe o bairro e a taxa aparece sozinha.
 // A tabela fica num documento de leitura pública: só nomes de bairro e preços, nunca dado de cliente.
 
-export type Zone = { id: string; name: string; /** null = sem preço ainda: não aparece pro cliente. */ price: number | null; aliases?: string[]; hidden?: boolean };
+export type Zone = { id: string; name: string; /** null = sem valor: paga o valor padrão (se a loja não entrega pelo site, nem aparece pro cliente). */ price: number | null; aliases?: string[]; hidden?: boolean };
 export type OfferedZone = Zone & { price: number };
-export type ZonesConfig = { v: 1; enabled: boolean; /** Bairro fora da lista: não entregar, ou cobrar outsideFee. */ outsideMode: "block" | "fee"; outsideFee: number | null; zones: Zone[] };
+export type ZonesConfig = { v: 1; enabled: boolean; /** Bairro sem valor ou fora da lista: não entregar pelo site, ou cobrar outsideFee (o valor padrão). */ outsideMode: "block" | "fee"; outsideFee: number | null; zones: Zone[] };
 
 /** Quem nunca configurou: desligado, e (quando ligar) bairro fora da lista paga R$ 7 (a mesma taxa fixa de sempre). Só os bairros cadastrados com valor cobram o valor deles. O dono muda no painel. */
 export const EMPTY_ZONES: ZonesConfig = { v: 1, enabled: false, outsideMode: "fee", outsideFee: 7, zones: [] };
@@ -32,11 +32,30 @@ export const foldZone = (text: string): string =>
 const tight = (text: string): string => foldZone(text).replace(/ /g, "");
 const labelsOf = (zone: Pick<Zone, "name" | "aliases">): string[] => [zone.name, ...(zone.aliases ?? [])];
 
-/** O que o cliente pode escolher: visível e com preço. */
-export const offeredZones = (config: ZonesConfig): OfferedZone[] => config.zones.filter((zone): zone is OfferedZone => !zone.hidden && zone.price !== null);
+/** Bairros que a loja cadastrou COM valor (visíveis). Pra ligar a taxa por bairro é preciso ter pelo menos um. */
+export const pricedZones = (config: ZonesConfig): OfferedZone[] => config.zones.filter((zone): zone is OfferedZone => !zone.hidden && zone.price !== null);
 
-/** Vale pro visitante? Ligado (ou em modo de teste) e com pelo menos um bairro com preço. Senão o site segue como antes. */
-export const zonesActive = (config: ZonesConfig | null, testMode: boolean): config is ZonesConfig => config !== null && (config.enabled || testMode) && offeredZones(config).length > 0;
+/** Valor padrão de quem mora em bairro sem valor. null = a loja escolheu não entregar pelo site nesses bairros. */
+export const defaultFee = (config: ZonesConfig): number | null => (config.outsideMode === "fee" ? config.outsideFee : null);
+
+/**
+ * A lista que o cliente vê.
+ * Cobrando o valor padrão: TODOS os bairros (os sugeridos de sempre + os que a loja cadastrou), em ordem alfabética, pra todo mundo achar o seu.
+ * O bairro cadastrado com valor cobra o valor dele; todo o resto cobra o valor padrão. "Ocultar" tira o bairro da lista.
+ * Sem valor padrão (não entrega pelo site): só os bairros cadastrados com valor.
+ */
+export function offeredZones(config: ZonesConfig): OfferedZone[] {
+  const fee = defaultFee(config);
+  if (fee === null) return pricedZones(config);
+  // random fixo: o id dos sugeridos tem que ser o mesmo em toda leitura (a escolha do cliente guarda só o id).
+  return addSuggestedZones(config.zones, () => 0)
+    .filter((zone) => !zone.hidden)
+    .map((zone) => ({ ...zone, price: zone.price ?? fee }))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+}
+
+/** Vale pro visitante? Ligado (ou em modo de teste) e com pelo menos um bairro com valor. Senão o site segue como antes. */
+export const zonesActive = (config: ZonesConfig | null, testMode: boolean): config is ZonesConfig => config !== null && (config.enabled || testMode) && pricedZones(config).length > 0;
 
 /** Sugestões enquanto digita: cada palavra digitada é começo de palavra do nome ou de um apelido. */
 export function searchZones<T extends Zone>(zones: T[], query: string): T[] {
@@ -109,7 +128,7 @@ export function checkZones(config: ZonesConfig): string | null {
     }
   }
   if (config.outsideMode === "fee" && config.outsideFee !== null && !isPrice(config.outsideFee)) return `O valor pra bairro fora da lista tem que ser um número de 0 a ${MAX_ZONE_PRICE}.`;
-  if (config.enabled && offeredZones(config).length === 0) return "Pra ligar, coloque o valor de pelo menos um bairro.";
+  if (config.enabled && pricedZones(config).length === 0) return "Pra ligar, coloque o valor de pelo menos um bairro.";
   if (serializeZones(config).length > MAX_ZONES_TEXT) return "A lista ficou grande demais. Tire alguns bairros ou apelidos.";
   return null;
 }
@@ -131,6 +150,24 @@ const SUGGESTED_ZONES: { name: string; aliases?: string[] }[] = [
   { name: "Setor Industrial", aliases: ["indistrial", "zona industrial"] }, { name: "Bom Jardim" }, { name: "Linha da Rodoviária" }, { name: "Zona Rural", aliases: ["ZR1"] },
   { name: "Aeroporto" }, { name: "Hilton" },
 ];
+
+/**
+ * O que o painel sugere ao escrever o nome de um bairro: os MESMOS bairros que o cliente vê (a lista de sempre), em ordem alfabética,
+ * sem os que já estão em outra linha da tabela. Escolher aqui, em vez de digitar do zero, evita o mesmo bairro escrito de dois jeitos.
+ */
+export function zoneNameSuggestions(others: Zone[], query: string): Zone[] {
+  return searchZones(addSuggestedZones(others, () => 0).slice(others.length), query).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+}
+
+/**
+ * Os "outros nomes" depois de escolher um bairro da lista: entram os dele. Os que vieram de uma escolha anterior (ou da lista) saem, pra não
+ * ficar preso o apelido do bairro errado (ele esconderia esse bairro do cliente). O que a própria loja escreveu fica.
+ */
+export function aliasesAfterPick(current: string, picked: Pick<Zone, "aliases">): string {
+  const mine = current.trim();
+  const fromList = mine === "" || addSuggestedZones([], () => 0).some((zone) => (zone.aliases ?? []).join(", ") === mine);
+  return fromList ? (picked.aliases ?? []).join(", ") : current;
+}
 
 /** Acrescenta só os sugeridos que ainda não estão na lista (nem como apelido). */
 export function addSuggestedZones(zones: Zone[], random: () => number = Math.random): Zone[] {

@@ -30,7 +30,7 @@ import { subscribeMenuLayout } from "./menuLayoutStore";
 import { toMenuSection, type CustomSection } from "./customSections";
 import { subscribeCustomSections } from "./customSectionsStore";
 import { DISTANCE_FEE_ENABLED, LEGACY_FLAT_FEE, computeDeliveryFee, describeDeliveryRule, estimateRoadKm, flatDeliveryFee, isBeyondMaxKm, type DeliveryFeeConfig } from "./deliveryFeeRule";
-import { MAX_HOUSE_NUMBER, MAX_STREET, OUTSIDE_PICK, findExactZone, offeredZones, quoteZone, zoneLocation, zonesActive, zonesTestFromBrowser, type OfferedZone, type ZoneQuote, type ZonesConfig } from "./deliveryZones";
+import { MAX_HOUSE_NUMBER, MAX_STREET, OUTSIDE_PICK, defaultFee, findExactZone, offeredZones, quoteZone, zoneLocation, zonesActive, zonesTestFromBrowser, type OfferedZone, type ZoneQuote, type ZonesConfig } from "./deliveryZones";
 import { subscribeDeliveryZones } from "./deliveryZonesStore";
 import ZonePicker from "./ZonePicker";
 
@@ -187,7 +187,7 @@ type DeliveryQuote = {
   /** Taxa por bairro ligada (null = não: vale a taxa fixa ou por km de sempre). */
   zones: ZoneCheckout | null;
 };
-type ZoneCheckout = { options: OfferedZone[]; pick: string | null; quote: ZoneQuote; feeChanged: boolean; choose: (pick: string | null) => void };
+type ZoneCheckout = { options: OfferedZone[]; /** Loja sem valor padrão: o cliente sempre vê "Meu bairro não está na lista". */ outsideAlways: boolean; pick: string | null; quote: ZoneQuote; feeChanged: boolean; choose: (pick: string | null) => void };
 // Ordem do cardápio escolhida pelo dono no painel (null = ordem de fábrica). Vai por contexto pra não entupir as props do cardápio.
 const MenuLayoutContext = createContext<MenuLayout | null>(null);
 // Seções que o dono criou pelo painel (somadas às de fábrica; só aparecem no site quando têm item).
@@ -245,11 +245,11 @@ function DeliveryLocationBlock({ compact }: { compact: boolean }) {
 function ZoneField({ compact, fieldClass, text, onText }: { compact: boolean; fieldClass: string; text: string; onText: (value: string) => void }) {
   const { zones } = useContext(DeliveryQuoteContext);
   if (!zones) return null;
-  const { options, pick, quote, feeChanged, choose } = zones;
+  const { options, outsideAlways, pick, quote, feeChanged, choose } = zones;
   const missing = quote.kind === "none" || (pick === OUTSIDE_PICK && !text.trim());
   const note = "mt-1.5 text-xs font-bold text-[#ff5a19]";
   return <div>
-    <ZonePicker zones={options} pick={pick} text={text} dark={compact} inputClassName={`${fieldClass} ${missing ? (compact ? "border-[#ff5a19]/60" : "border-[#ff5a19]/70") : ""}`} onPick={choose} onText={(value) => { onText(value); if (pick !== OUTSIDE_PICK) choose(null); }} />
+    <ZonePicker zones={options} outsideOption={outsideAlways ? "always" : "whenEmpty"} pick={pick} text={text} dark={compact} inputClassName={`${fieldClass} ${missing ? (compact ? "border-[#ff5a19]/60" : "border-[#ff5a19]/70") : ""}`} onPick={choose} onText={(value) => { onText(value); if (pick !== OUTSIDE_PICK) choose(null); }} />
     <div aria-live="polite">
       {pick !== null && quote.kind === "none" && <p className={note}>Esse bairro saiu da lista. Escolha o bairro de novo.</p>}
       {feeChanged && (quote.kind === "zone" || quote.kind === "outside") && <p className={note}>A taxa mudou para {formatTotal(quote.fee)}.</p>}
@@ -483,7 +483,7 @@ export default function App() {
   }, []);
   useEffect(() => { if (cartOpen && cartItems.length > 0) track("view_cart", { currency: "BRL", value: total, items_count: cartItems.length }); }, [cartOpen]);
   useEffect(() => { if (cartItems.length > 0 && (customerName.trim() || customerPhone.trim())) trackOnce("begin_checkout", "begin_checkout", { currency: "BRL", value: total, items_count: cartItems.length }); }, [customerName, customerPhone]);
-  const deliveryQuote: DeliveryQuote = { config: distanceConfig, flatFee, geo, quotedFee, outOfRange, ready: deliveryReady, requestLocation, zones: zoneQuote ? { options: zoneOptions, pick, quote: zoneQuote, feeChanged: zoneFeeChanged, choose: setZonePick } : null };
+  const deliveryQuote: DeliveryQuote = { config: distanceConfig, flatFee, geo, quotedFee, outOfRange, ready: deliveryReady, requestLocation, zones: zoneQuote ? { options: zoneOptions, outsideAlways: zonesConfig === null || defaultFee(zonesConfig) === null, pick, quote: zoneQuote, feeChanged: zoneFeeChanged, choose: setZonePick } : null };
   const setQuantity = (id: string, nextQuantity: number) => {
     const added = nextQuantity - (quantitiesRef.current[id] ?? 0);
     if (added > 0) {
