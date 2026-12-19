@@ -215,13 +215,24 @@ assert.ok(!z.serializeZones(config).includes("aliases"), "salvar não grava apel
 assert.ok(!z.serializeZones({ ...config, zones: suggested }).includes("aliases"));
 assert.equal(z.checkZones({ ...config, zones: [zone("b-x", "A", 1, { aliases: ["x".repeat(z.MAX_ZONE_NAME + 1)] })] }), null, "apelido não é mais conferido (ninguém escreve)");
 
+// Nome repetido contra os apelidos da lista de sempre: o painel monta as linhas SEM apelidos, mas o cliente enxerga com eles. A conferência tem que ver igual (senão o cliente cairia na linha errada).
+const asPanel = (...rows) => rows.map(([id, name, price]) => ({ id, name, price })); // como o painel monta
+assert.match(z.checkZones(cfgWith(asPanel(["b-1", "Alto dos Lagos", 7], ["b-2", "Altos dos Lagos", 12]))), /repetido/, "Altos dos Lagos ao lado de Alto dos Lagos");
+assert.match(z.checkZones(cfgWith(asPanel(["b-1", "Setor Industrial", 8], ["b-2", "Zona Industrial", 10]))), /repetido/, "Zona Industrial ao lado de Setor Industrial");
+assert.match(z.checkZones(cfgWith(asPanel(["b-1", "ZC1", 15], ["b-2", "zc 01", 9]))), /repetido/, "zc 01 ao lado de ZC1");
+assert.equal(z.checkZones(cfgWith(asPanel(["b-1", "Alto dos Lagos", 7], ["b-2", "Cidade Alta", 8], ["b-3", "ZC1", 15]))), null, "bairros diferentes continuam passando");
+assert.equal(z.findExactZone(asPanel(["b-1", "Alto dos Lagos", 7]), "altos dos lagos")?.id, "b-1", "o aviso do painel (já está em outra linha) enxerga o apelido do código");
+assert.deepEqual(names(z.zoneNameSuggestions(asPanel(["b-1", "Alto dos Lagos", 7]), "altos")), [], "e não sugere de novo o mesmo bairro");
+// Marca antiga guardada no banco não reordena nada
+assert.equal(names(z.offeredZones(z.parseZones(JSON.stringify({ v: 1, enabled: true, outsideMode: "fee", outsideFee: 7, zones: [{ id: "b-centro-0000", name: "Centro", price: 7, pinned: true }] }))))[0], "Aeroporto", "pinned antigo no banco é ignorado");
+
 // Cidade vizinha (Peixoto de Azevedo): SEMPRE primeiro na lista do cliente, sem a loja fazer nada; o resto segue em ordem alfabética
 const withPeixoto = cfgWith([zone("b-peixoto", "Peixoto de Azevedo", 35), zone("b-zc1", "ZC1", 15)]);
-const pinnedNames = names(z.offeredZones(withPeixoto));
-assert.equal(pinnedNames[0], "Peixoto de Azevedo", "vem primeiro");
+const peixotoNames = names(z.offeredZones(withPeixoto));
+assert.equal(peixotoNames[0], "Peixoto de Azevedo", "vem primeiro");
 assert.equal(z.offeredZones(withPeixoto)[0].price, 35, "e cobra o valor dela");
-assert.deepEqual(pinnedNames.slice(1), [...pinnedNames.slice(1)].sort((a, b) => a.localeCompare(b, "pt-BR")), "o resto continua alfabético");
-assert.equal(pinnedNames.length, new Set(pinnedNames).size, "ninguém repetido");
+assert.deepEqual(peixotoNames.slice(1), [...peixotoNames.slice(1)].sort((a, b) => a.localeCompare(b, "pt-BR")), "o resto continua alfabético");
+assert.equal(peixotoNames.length, new Set(peixotoNames).size, "ninguém repetido");
 assert.equal(names(z.offeredZones(cfgWith([zone("b-centro", "Centro", 7)])))[0], "Aeroporto", "sem Peixoto cadastrado: tudo alfabético");
 assert.equal(names(z.offeredZones(cfgWith([zone("b-p", "Peixoto", 35)])))[0], "Peixoto", "escrito só Peixoto também vem primeiro");
 assert.match(names(z.offeredZones(cfgWith([zone("b-p", "  PEIXOTO  de azevedo ", 35)])))[0], /peixoto/i, "maiúscula e espaço não atrapalham");
@@ -230,8 +241,8 @@ assert.equal(z.parseZones(z.serializeZones(withPeixoto)).zones[0].pinned, undefi
 for (const yes of ["Peixoto de Azevedo", "peixoto", "  PEIXOTO ", "Peixoto - MT"]) assert.equal(z.isNeighborCity({ name: yes }), true, yes);
 for (const no of ["Centro", "Bairro Peixoto", "Peixotinho", "", "Alto dos Lagos"]) assert.equal(z.isNeighborCity({ name: no }), false, no);
 assert.equal(z.checkZones(withPeixoto), null);
-const blockPinned = { v: 1, enabled: true, outsideMode: "block", outsideFee: null, zones: [zone("b-z", "Z Distante", 20), zone("b-peixoto", "Peixoto de Azevedo", 35), zone("b-y", "Y Longe", 18)] };
-assert.deepEqual(names(z.offeredZones(blockPinned)), ["Peixoto de Azevedo", "Z Distante", "Y Longe"], "sem valor padrão: Peixoto primeiro, os outros na mesma ordem");
+const blockPeixoto = { v: 1, enabled: true, outsideMode: "block", outsideFee: null, zones: [zone("b-z", "Z Distante", 20), zone("b-peixoto", "Peixoto de Azevedo", 35), zone("b-y", "Y Longe", 18)] };
+assert.deepEqual(names(z.offeredZones(blockPeixoto)), ["Peixoto de Azevedo", "Z Distante", "Y Longe"], "sem valor padrão: Peixoto primeiro, os outros na mesma ordem");
 assert.ok(!names(z.offeredZones(cfgWith([zone("b-peixoto", "Peixoto de Azevedo", 35, { hidden: true })]))).includes("Peixoto de Azevedo"), "oculta não aparece");
 assert.deepEqual(z.quoteZone(withPeixoto, "b-peixoto"), { kind: "zone", zone: z.offeredZones(withPeixoto)[0], fee: 35 });
 

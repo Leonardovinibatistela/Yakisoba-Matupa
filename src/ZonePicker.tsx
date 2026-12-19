@@ -37,12 +37,12 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
   const query = !typed && picked && foldZone(text) === foldZone(picked.name) ? "" : text;
   const results = searchZones(zones, query);
   const typedNothing = results.length === 0 && foldZone(query) !== "";
-  // Cidade vizinha (a loja fixou): quem digita um bairro que a lista não tem (ex.: de Peixoto) vê essa opção antes do "Meu bairro é ...".
+  // Cidade vizinha (Peixoto de Azevedo, sempre em primeiro): quem digita um bairro que a lista não tem (ex.: de Peixoto) vê essa opção antes do "Meu bairro é ...".
   const cityOptions = outsideOption !== "never" && typedNothing ? zones.filter(isNeighborCity) : [];
   const shown = [...results, ...cityOptions];
   const showOutside = outsideOption === "always" || (outsideOption === "whenEmpty" && typedNothing);
   const options = [...shown.map((zone) => zone.id), ...(showOutside ? [OUTSIDE_PICK] : [])];
-  // Digitou um bairro que a lista não tem: o Enter (ou o OK do celular) fica no "Meu bairro é ..." e NUNCA escolhe a cidade fixada sozinho. Ela só vale se o cliente tocar nela ou descer até ela.
+  // Digitou um bairro que a lista não tem: o Enter (ou o OK do celular) fica no "Meu bairro é ..." e NUNCA escolhe a cidade vizinha sozinho. Ela só vale se o cliente tocar nela ou descer até ela.
   const startIndex = cityOptions.length > 0 && !options.includes(pick ?? "") ? options.length - 1 : Math.max(0, options.indexOf(pick ?? ""));
   const activeIndex = Math.min(active ?? startIndex, options.length - 1);
   const optionId = (index: number) => `${id}-option-${index}`;

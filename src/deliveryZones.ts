@@ -30,7 +30,8 @@ export const foldZone = (text: string): string =>
   text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\bjd\b/g, "jardim");
 /** Sem espaços também: "zh 1" é o mesmo que "ZH1". */
 const tight = (text: string): string => foldZone(text).replace(/ /g, "");
-const labelsOf = (zone: Pick<Zone, "name" | "aliases">): string[] => [zone.name, ...(zone.aliases ?? [])];
+/** Os nomes pelos quais um bairro é achado: o nome e os apelidos da lista de sempre (vêm do código, pelo nome; a loja não escreve apelidos). Vale igual pro cliente e pro painel, pra não aceitar no painel o que o cliente confundiria. */
+const labelsOf = (zone: Pick<Zone, "name" | "aliases">): string[] => [zone.name, ...(zone.aliases ?? builtInAliases(zone.name))];
 
 /** Cidade vizinha (Peixoto de Azevedo): vem SEMPRE em primeiro na lista do cliente e é oferecida quando o que ele digitou não acha nenhum bairro. Fica no código, a loja não precisa (nem consegue) mexer. */
 export const isNeighborCity = (zone: Pick<Zone, "name">): boolean => /^peixoto\b/.test(foldZone(zone.name));
@@ -165,9 +166,10 @@ export function zoneNameSuggestions(others: Zone[], query: string): Zone[] {
 }
 
 /** Os apelidos de um bairro da lista de sempre (ex.: "zc 01" pro ZC1), pelo nome. Só o código define apelidos: a loja não escreve. */
+let builtInAliasesByName: Map<string, string[]> | null = null;
 function builtInAliases(name: string): string[] {
-  const wanted = tight(name);
-  return SUGGESTED_ZONES.find((suggestion) => tight(suggestion.name) === wanted)?.aliases ?? [];
+  if (!builtInAliasesByName) builtInAliasesByName = new Map(SUGGESTED_ZONES.map((suggestion) => [tight(suggestion.name), suggestion.aliases ?? []]));
+  return builtInAliasesByName.get(tight(name)) ?? [];
 }
 
 /** Acrescenta só os sugeridos que ainda não estão na lista (nem como apelido). */
