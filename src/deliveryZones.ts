@@ -2,7 +2,7 @@
 // O dono cadastra os bairros e os valores no painel (aba Entregas); o cliente escolhe o bairro e a taxa aparece sozinha.
 // A tabela fica num documento de leitura pública: só nomes de bairro e preços, nunca dado de cliente.
 
-export type Zone = { id: string; name: string; /** null = sem valor: paga o valor padrão (se a loja não entrega pelo site, nem aparece pro cliente). */ price: number | null; aliases?: string[]; hidden?: boolean; /** Cidade vizinha (ex.: Peixoto de Azevedo): vem em primeiro na lista do cliente e é oferecida quando o que ele digitou não acha nenhum bairro. */ pinned?: boolean };
+export type Zone = { id: string; name: string; /** null = sem valor: paga o valor padrão (se a loja não entrega pelo site, nem aparece pro cliente). */ price: number | null; /** Só quem vem da lista de sempre tem apelidos (o código define). A loja não escreve apelidos: apelido de um bairro esconderia o outro do cliente. */ aliases?: string[]; hidden?: boolean };
 export type OfferedZone = Zone & { price: number };
 export type ZonesConfig = { v: 1; enabled: boolean; /** Bairro sem valor ou fora da lista: não entregar pelo site, ou cobrar outsideFee (o valor padrão). */ outsideMode: "block" | "fee"; outsideFee: number | null; zones: Zone[] };
 
@@ -32,6 +32,9 @@ export const foldZone = (text: string): string =>
 const tight = (text: string): string => foldZone(text).replace(/ /g, "");
 const labelsOf = (zone: Pick<Zone, "name" | "aliases">): string[] => [zone.name, ...(zone.aliases ?? [])];
 
+/** Cidade vizinha (Peixoto de Azevedo): vem SEMPRE em primeiro na lista do cliente e é oferecida quando o que ele digitou não acha nenhum bairro. Fica no código, a loja não precisa (nem consegue) mexer. */
+export const isNeighborCity = (zone: Pick<Zone, "name">): boolean => /^peixoto\b/.test(foldZone(zone.name));
+
 /** Bairros que a loja cadastrou COM valor (visíveis). Pra ligar a taxa por bairro é preciso ter pelo menos um. */
 export const pricedZones = (config: ZonesConfig): OfferedZone[] => config.zones.filter((zone): zone is OfferedZone => !zone.hidden && zone.price !== null);
 
@@ -41,18 +44,18 @@ export const defaultFee = (config: ZonesConfig): number | null => (config.outsid
 /**
  * A lista que o cliente vê.
  * Cobrando o valor padrão: TODOS os bairros (os sugeridos de sempre + os que a loja cadastrou), em ordem alfabética, pra todo mundo achar o seu.
- * O que a loja fixou (a cidade vizinha, ex.: Peixoto de Azevedo) vem antes dos outros.
+ * A cidade vizinha (Peixoto de Azevedo) vem sempre antes dos outros.
  * O bairro cadastrado com valor cobra o valor dele; todo o resto cobra o valor padrão. "Ocultar" tira o bairro da lista.
  * Sem valor padrão (não entrega pelo site): só os bairros cadastrados com valor.
  */
 export function offeredZones(config: ZonesConfig): OfferedZone[] {
   const fee = defaultFee(config);
-  if (fee === null) return [...pricedZones(config)].sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true)); // estável: só a cidade vizinha sobe
+  if (fee === null) return [...pricedZones(config)].sort((a, b) => Number(isNeighborCity(b)) - Number(isNeighborCity(a))); // estável: só a cidade vizinha sobe
   // random fixo: o id dos sugeridos tem que ser o mesmo em toda leitura (a escolha do cliente guarda só o id).
   return addSuggestedZones(config.zones, () => 0)
     .filter((zone) => !zone.hidden)
     .map((zone) => ({ ...zone, price: zone.price ?? fee }))
-    .sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true) || a.name.localeCompare(b.name, "pt-BR")); // a cidade vizinha (fixada) vem primeiro
+    .sort((a, b) => Number(isNeighborCity(b)) - Number(isNeighborCity(a)) || a.name.localeCompare(b.name, "pt-BR")); // a cidade vizinha vem primeiro
 }
 
 /** Vale pro visitante? Ligado (ou em modo de teste) e com pelo menos um bairro com valor. Senão o site segue como antes. */
@@ -88,9 +91,10 @@ export function quoteZone(config: ZonesConfig, pick: string | null): ZoneQuote {
 export const zoneLocation = (street: string, houseNumber: string, neighborhood: string, outside: boolean): string =>
   `${street}, nº ${houseNumber} - ${neighborhood}${outside ? " (fora da lista)" : ""}`.slice(0, 300);
 
-export const serializeZones = (config: ZonesConfig): string => JSON.stringify(config);
+/** O que vai pro banco: sem apelidos (eles vêm do código, não de quem usa o painel). */
+export const serializeZones = (config: ZonesConfig): string => JSON.stringify({ ...config, zones: config.zones.map(({ aliases: _aliases, ...zone }) => zone) });
 
-/** Lê o texto guardado. null = nada salvo ou texto estragado (o site segue como antes). Item estragado é ignorado. */
+/** Lê o texto guardado. null = nada salvo ou texto estragado (o site segue como antes). Item estragado é ignorado. Apelidos guardados no banco são ignorados (valem só os da lista de sempre). */
 export function parseZones(raw: unknown): ZonesConfig | null {
   if (typeof raw !== "string" || raw.length === 0 || raw.length > MAX_ZONES_TEXT) return null;
   let data: Record<string, unknown>;
@@ -100,13 +104,14 @@ export function parseZones(raw: unknown): ZonesConfig | null {
   const zones: Zone[] = [];
   for (const entry of data.zones as unknown[]) {
     if (!entry || typeof entry !== "object") continue;
-    const { id, name, price, aliases, hidden, pinned } = entry as Record<string, unknown>;
+    const { id, name, price, hidden } = entry as Record<string, unknown>;
     if (typeof id !== "string" || !ID_FORMAT.test(id) || seen.has(id)) continue;
     if (typeof name !== "string" || !tight(name) || normalizeZoneName(name).length > MAX_ZONE_NAME) continue;
     if (price !== null && !isPrice(price)) continue;
     seen.add(id);
-    const cleanAliases = Array.isArray(aliases) ? aliases.filter((alias): alias is string => typeof alias === "string" && !!tight(alias) && alias.length <= MAX_ZONE_NAME) : [];
-    zones.push({ id, name: normalizeZoneName(name), price: price === null ? null : roundCents(price), ...(cleanAliases.length ? { aliases: cleanAliases } : {}), ...(hidden === true ? { hidden: true } : {}), ...(pinned === true ? { pinned: true } : {}) });
+    const cleanName = normalizeZoneName(name);
+    const aliases = builtInAliases(cleanName);
+    zones.push({ id, name: cleanName, price: price === null ? null : roundCents(price), ...(aliases.length ? { aliases } : {}), ...(hidden === true ? { hidden: true } : {}) });
     if (zones.length >= MAX_ZONES) break;
   }
   return { v: 1, enabled: data.enabled === true, outsideMode: data.outsideMode === "fee" ? "fee" : "block", outsideFee: isPrice(data.outsideFee) ? roundCents(data.outsideFee) : null, zones };
@@ -120,7 +125,6 @@ export function checkZones(config: ZonesConfig): string | null {
     if (!tight(zone.name)) return "Tem bairro sem nome. Escreva o nome ou remova a linha.";
     if (normalizeZoneName(zone.name).length > MAX_ZONE_NAME) return `O nome "${zone.name}" passou de ${MAX_ZONE_NAME} letras.`;
     if (zone.price !== null && !isPrice(zone.price)) return `O valor de "${zone.name}" tem que ser um número de 0 a ${MAX_ZONE_PRICE} (ou vazio).`;
-    if ((zone.aliases ?? []).some((alias) => alias.length > MAX_ZONE_NAME)) return `Cada outro nome de "${zone.name}" pode ter até ${MAX_ZONE_NAME} letras.`;
     for (const label of labelsOf(zone)) {
       const key = tight(label);
       const owner = owners.get(key);
@@ -130,7 +134,7 @@ export function checkZones(config: ZonesConfig): string | null {
   }
   if (config.outsideMode === "fee" && config.outsideFee !== null && !isPrice(config.outsideFee)) return `O valor pra bairro fora da lista tem que ser um número de 0 a ${MAX_ZONE_PRICE}.`;
   if (config.enabled && pricedZones(config).length === 0) return "Pra ligar, coloque o valor de pelo menos um bairro.";
-  if (serializeZones(config).length > MAX_ZONES_TEXT) return "A lista ficou grande demais. Tire alguns bairros ou apelidos.";
+  if (serializeZones(config).length > MAX_ZONES_TEXT) return "A lista ficou grande demais. Tire alguns bairros.";
   return null;
 }
 
@@ -160,14 +164,10 @@ export function zoneNameSuggestions(others: Zone[], query: string): Zone[] {
   return searchZones(addSuggestedZones(others, () => 0).slice(others.length), query).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
-/**
- * Os "outros nomes" depois de escolher um bairro da lista: entram os dele. Os que vieram de uma escolha anterior (ou da lista) saem, pra não
- * ficar preso o apelido do bairro errado (ele esconderia esse bairro do cliente). O que a própria loja escreveu fica.
- */
-export function aliasesAfterPick(current: string, picked: Pick<Zone, "aliases">): string {
-  const mine = current.trim();
-  const fromList = mine === "" || addSuggestedZones([], () => 0).some((zone) => (zone.aliases ?? []).join(", ") === mine);
-  return fromList ? (picked.aliases ?? []).join(", ") : current;
+/** Os apelidos de um bairro da lista de sempre (ex.: "zc 01" pro ZC1), pelo nome. Só o código define apelidos: a loja não escreve. */
+function builtInAliases(name: string): string[] {
+  const wanted = tight(name);
+  return SUGGESTED_ZONES.find((suggestion) => tight(suggestion.name) === wanted)?.aliases ?? [];
 }
 
 /** Acrescenta só os sugeridos que ainda não estão na lista (nem como apelido). */

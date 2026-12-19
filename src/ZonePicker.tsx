@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { MAX_OUTSIDE_NAME, MAX_ZONE_NAME, OUTSIDE_PICK, foldZone, searchZones, type OfferedZone } from "./deliveryZones";
+import { MAX_OUTSIDE_NAME, MAX_ZONE_NAME, OUTSIDE_PICK, foldZone, isNeighborCity, searchZones, type OfferedZone } from "./deliveryZones";
 
 type Props = {
   zones: OfferedZone[];
@@ -38,7 +38,7 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
   const results = searchZones(zones, query);
   const typedNothing = results.length === 0 && foldZone(query) !== "";
   // Cidade vizinha (a loja fixou): quem digita um bairro que a lista não tem (ex.: de Peixoto) vê essa opção antes do "Meu bairro é ...".
-  const cityOptions = outsideOption !== "never" && typedNothing ? zones.filter((zone) => zone.pinned) : [];
+  const cityOptions = outsideOption !== "never" && typedNothing ? zones.filter(isNeighborCity) : [];
   const shown = [...results, ...cityOptions];
   const showOutside = outsideOption === "always" || (outsideOption === "whenEmpty" && typedNothing);
   const options = [...shown.map((zone) => zone.id), ...(showOutside ? [OUTSIDE_PICK] : [])];

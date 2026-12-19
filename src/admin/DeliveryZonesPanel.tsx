@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { EMPTY_ZONES, MAX_ZONES, addSuggestedZones, aliasesAfterPick, checkZones, findExactZone, newZoneId, normalizeZoneName, roundCents, searchZones, zoneNameSuggestions, type Zone, type ZonesConfig } from "../deliveryZones";
+import { EMPTY_ZONES, MAX_ZONES, addSuggestedZones, checkZones, findExactZone, isNeighborCity, newZoneId, normalizeZoneName, roundCents, searchZones, zoneNameSuggestions, type Zone, type ZonesConfig } from "../deliveryZones";
 import ZoneNameField from "./ZoneNameField";
 import { SAVE_FAILED, formatMoney, parseNumber, toDraft, withTimeout } from "./stockFormat";
 
@@ -7,13 +7,10 @@ const inputClass = "min-h-[44px] w-full rounded-lg border border-white/15 bg-whi
 const labelClass = "text-[10px] font-bold uppercase tracking-[.14em] text-white/45";
 const smallButton = "min-h-[44px] rounded-full border border-white/15 px-4 text-xs font-bold text-white/75 transition hover:border-white/35 hover:text-white disabled:cursor-not-allowed disabled:opacity-40";
 
-/** Botão ligado (ex.: "Em primeiro na lista"): troca o conjunto inteiro de classes, porque somar border-/text- de outra cor perde pra do smallButton. */
-const smallButtonOn = "min-h-[44px] rounded-full border border-[#ff5a19]/60 bg-[#ff5a19]/10 px-4 text-xs font-bold text-[#ff8b60] transition hover:border-[#ff5a19] disabled:cursor-not-allowed disabled:opacity-40";
-
-type Row = { id: string; name: string; price: string; aliases: string; hidden: boolean; pinned: boolean };
+type Row = { id: string; name: string; price: string; hidden: boolean };
 type Drafts = { enabled: boolean; outsideMode: ZonesConfig["outsideMode"]; outsideFee: string; rows: Row[] };
 
-const toRows = (zones: ZonesConfig["zones"]): Row[] => zones.map((zone) => ({ id: zone.id, name: zone.name, price: zone.price === null ? "" : toDraft(zone.price), aliases: (zone.aliases ?? []).join(", "), hidden: zone.hidden === true, pinned: zone.pinned === true }));
+const toRows = (zones: ZonesConfig["zones"]): Row[] => zones.map((zone) => ({ id: zone.id, name: zone.name, price: zone.price === null ? "" : toDraft(zone.price), hidden: zone.hidden === true }));
 const toDrafts = (config: ZonesConfig): Drafts => ({ enabled: config.enabled, outsideMode: config.outsideMode, outsideFee: config.outsideFee === null ? "" : toDraft(config.outsideFee), rows: toRows(config.zones) });
 
 /** Campo vazio = sem valor; texto que não é número vira NaN (a conferência recusa). */
@@ -25,10 +22,7 @@ function readDrafts(drafts: Drafts): ZonesConfig {
     enabled: drafts.enabled,
     outsideMode: drafts.outsideMode,
     outsideFee: readPrice(drafts.outsideFee),
-    zones: drafts.rows.map((row) => {
-      const aliases = row.aliases.split(",").map(normalizeZoneName).filter(Boolean);
-      return { id: row.id, name: normalizeZoneName(row.name), price: readPrice(row.price), ...(aliases.length ? { aliases } : {}), ...(row.hidden ? { hidden: true } : {}), ...(row.pinned ? { pinned: true } : {}) };
-    }),
+    zones: drafts.rows.map((row) => ({ id: row.id, name: normalizeZoneName(row.name), price: readPrice(row.price), ...(row.hidden ? { hidden: true } : {}) })),
   };
 }
 
@@ -48,7 +42,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
   const addRow = () => {
     const id = newZoneId("bairro", new Set(drafts.rows.map((row) => row.id)));
     setNewRowId(id);
-    edit({ rows: [...drafts.rows, { id, name: "", price: "", aliases: "", hidden: false, pinned: false }] });
+    edit({ rows: [...drafts.rows, { id, name: "", price: "", hidden: false }] });
   };
   const addSuggested = () => {
     const known = readDrafts(drafts).zones;
@@ -61,7 +55,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
   const pickName = (row: Row, zone: Zone) => {
     // A linha passa a ter o mesmo id fixo (b-nome-0000) que o cliente já usa pra esse bairro: se ele estava com o pedido aberto, a escolha dele continua valendo depois de Salvar.
     const id = zone.id.endsWith("-0000") && !drafts.rows.some((other) => other.id === zone.id && other.id !== row.id) ? zone.id : row.id;
-    editRow(row.id, { id, name: zone.name, aliases: aliasesAfterPick(row.aliases, zone) });
+    editRow(row.id, { id, name: zone.name });
     setTimeout(() => document.getElementById(`zone-price-${id}`)?.focus(), 0); // já cai no valor
   };
   const removeRow = (row: Row) => {
@@ -116,7 +110,7 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
           <ul className="mt-4 space-y-2.5">
             {drafts.rows.map((row) => (
               <li key={row.id} className={`rounded-xl border border-white/10 p-3 ${row.hidden ? "bg-white/[0.02] opacity-70" : "bg-white/[0.04]"}`}>
-                <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1.2fr)]">
+                <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_7rem]">
                   <div className="col-span-2 sm:col-span-1">
                     <label htmlFor={`zone-name-${row.id}`} className={labelClass}>Bairro</label>
                     <ZoneNameField id={`zone-name-${row.id}`} value={row.name} autoFocus={row.id === newRowId} className={`mt-1 ${inputClass}`} onChange={(text) => editRow(row.id, { name: text })} options={(query) => zoneNameSuggestions(othersOf(row.id), query)} inList={(text) => { const others = othersOf(row.id); return { exact: findExactZone(others, text) !== undefined, names: searchZones(others, text).map((zone) => zone.name) }; }} onPick={(zone) => pickName(row, zone)} />
@@ -125,16 +119,11 @@ export default function DeliveryZonesPanel({ config, onSave }: { config: ZonesCo
                     <label htmlFor={`zone-price-${row.id}`} className={labelClass}>Taxa (R$)</label>
                     <input id={`zone-price-${row.id}`} type="text" inputMode="decimal" value={row.price} placeholder="—" onChange={(event) => editRow(row.id, { price: event.target.value })} className={`mt-1 ${inputClass}`} />
                   </div>
-                  <div>
-                    <label htmlFor={`zone-aliases-${row.id}`} className={labelClass}>Outros nomes (separe com vírgula)</label>
-                    <input id={`zone-aliases-${row.id}`} type="text" value={row.aliases} placeholder="ex: jd das flores" onChange={(event) => editRow(row.id, { aliases: event.target.value })} className={`mt-1 ${inputClass}`} />
-                  </div>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => editRow(row.id, { hidden: !row.hidden })} className={smallButton}>{row.hidden ? "👁 Mostrar" : "🙈 Ocultar"}</button>
-                  <button type="button" aria-pressed={row.pinned} onClick={() => editRow(row.id, { pinned: !row.pinned })} className={row.pinned ? smallButtonOn : smallButton}>{row.pinned ? "📌 Em primeiro na lista" : "📌 Pôr em primeiro"}</button>
                   <button type="button" onClick={() => removeRow(row)} className="min-h-[44px] rounded-full border border-red-400/30 px-4 text-xs font-bold text-red-300 transition hover:border-red-400/60 hover:bg-red-400/10">🗑 Remover</button>
-                  {row.pinned && !row.hidden && (fallbackText !== null || row.price.trim() !== "") && <span className="text-[11px] font-bold text-white/55">Vem primeiro na lista do cliente (bom pra cidade vizinha)</span>}
+                  {isNeighborCity(row) && !row.hidden && (fallbackText !== null || row.price.trim() !== "") && <span className="text-[11px] font-bold text-white/55">Vem sempre em primeiro na lista do cliente</span>}
                   {row.hidden ? <span className="text-[11px] font-bold text-amber-300">Oculto: o cliente não vê</span> : row.price.trim() === "" && <span className="text-[11px] font-bold text-amber-300">{fallbackText ? `Sem valor: paga ${fallbackText}` : "Sem valor ainda: não aparece pro cliente"}</span>}
                 </div>
               </li>
