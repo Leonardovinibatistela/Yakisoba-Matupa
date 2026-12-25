@@ -25,7 +25,9 @@ export function freshSiteEnabled(search: string, storage: FlagStorage | null, fo
 export function watchNewVersion(onNewVersion: (id: string) => void): () => void {
   const current = document.querySelector('meta[name="build-id"]')?.getAttribute("content");
   if (!current) return () => {}; // no computador de desenvolvimento não há número de versão
+  let lastCheck = 0;
   const check = async () => {
+    lastCheck = Date.now();
     try {
       // version.txt é gerado junto com o site (vite.config.ts): poucos bytes, não gasta a internet do cliente.
       const response = await fetch(`version.txt?v=${Date.now()}`, { cache: "no-store" });
@@ -39,5 +41,49 @@ export function watchNewVersion(onNewVersion: (id: string) => void): () => void 
   const onVisible = () => { if (document.visibilityState === "visible") check(); };
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("pageshow", onVisible);
-  return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("pageshow", onVisible); };
+  // Também quando o cliente mexe na página (tocar num campo, abrir o carrinho), no máximo a cada 30s: assim a
+  // resposta já chegou quando ele for finalizar.
+  const onUse = () => { if (Date.now() - lastCheck > 30000) check(); };
+  document.addEventListener("focusin", onUse);
+  document.addEventListener("pointerdown", onUse);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisible);
+    window.removeEventListener("pageshow", onVisible);
+    document.removeEventListener("focusin", onUse);
+    document.removeEventListener("pointerdown", onUse);
+  };
+}
+
+/** Avisa quando a aba volta depois de muito tempo parada: o celular congela a página, e o que está nela pode estar velho. */
+export function watchLongAbsence(minutes: number, onReturn: () => void): () => void {
+  let hiddenAt: number | null = null;
+  const onChange = () => {
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+    const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+    hiddenAt = null;
+    if (away >= minutes * 60_000) onReturn();
+  };
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+
+const DRAFT_KEY = "sooba_pedido_salvo";
+
+/** Guarda o pedido em andamento antes de recarregar a página, pra o cliente não perder nada. */
+export function saveDraft(storage: FlagStorage | null, draft: object): void {
+  try { storage?.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* sem armazenamento: recarrega sem guardar */ }
+}
+
+/** Devolve o pedido guardado (uma vez só). */
+export function takeDraft<T>(storage: FlagStorage | null): Partial<T> | null {
+  try {
+    const raw = storage?.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    storage?.removeItem(DRAFT_KEY);
+    const value: unknown = JSON.parse(raw);
+    return value && typeof value === "object" ? (value as Partial<T>) : null;
+  } catch {
+    return null;
+  }
 }

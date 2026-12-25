@@ -1,7 +1,7 @@
 // Cardápio só com preço confirmado pelo servidor + conferência de versão. Rodar: node scripts/sitePreco.test.mjs
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { freshSiteEnabled, watchNewVersion, FRESH_SITE_FOR_EVERYONE } from "../src/freshSite.ts";
+import { freshSiteEnabled, saveDraft, takeDraft, watchLongAbsence, watchNewVersion, FRESH_SITE_FOR_EVERYONE } from "../src/freshSite.ts";
 
 // --- chave do teste
 const caixa = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
@@ -31,26 +31,64 @@ const saida = await build({
   } }],
 });
 const { subscribeMenuReady } = await import(`data:text/javascript;base64,${Buffer.from(saida.outputFiles[0].text).toString("base64")}`);
-const ligar = () => { globalThis.__ouvintes = []; globalThis.__desligados = 0; const vistos = []; const desligar = subscribeMenuReady((st) => vistos.push(st)); return { vistos, desligar, o: Object.fromEntries(globalThis.__ouvintes.map((x) => [x.id, x])) }; };
+const ligar = () => { globalThis.__ouvintes = []; globalThis.__desligados = 0; const vistos = [], sync = []; const desligar = subscribeMenuReady((st) => vistos.push(st), (ok) => sync.push(ok)); return { vistos, sync, desligar, o: Object.fromEntries(globalThis.__ouvintes.map((x) => [x.id, x])) }; };
 const snap = (fromCache) => ({ metadata: { fromCache } });
 
 let t = ligar();
-assert.deepEqual(Object.keys(t.o).sort(), ["hiddenItems", "priceOverrides", "soldOut"]);
+assert.deepEqual(Object.keys(t.o).sort(), ["deliveryFee", "hiddenItems", "priceOverrides", "soldOut"]);
 assert.ok(Object.values(t.o).every((x) => x.opts.includeMetadataChanges));
 for (const x of Object.values(t.o)) x.next(snap(true));
 assert.deepEqual(t.vistos, [], "resposta da memória do aparelho não libera");
-t.o.priceOverrides.next(snap(false)); t.o.hiddenItems.next(snap(false));
+t.o.priceOverrides.next(snap(false)); t.o.hiddenItems.next(snap(false)); t.o.deliveryFee.next(snap(false));
 assert.deepEqual(t.vistos, [], "faltando um, não libera");
 t.o.soldOut.next(snap(false));
 assert.deepEqual(t.vistos, ["pronto"]);
 t.o.soldOut.error(new Error("depois")); t.o.priceOverrides.next(snap(false));
 assert.deepEqual(t.vistos, ["pronto"], "depois de pronto não volta atrás");
-t.desligar(); assert.equal(globalThis.__desligados, 3);
+t.desligar(); assert.equal(globalThis.__desligados, 4);
 
 t = ligar();
 t.o.priceOverrides.error(new Error("permission-denied"));
-t.o.hiddenItems.next(snap(false)); t.o.soldOut.next(snap(false)); t.o.priceOverrides.next(snap(false));
+t.o.hiddenItems.next(snap(false)); t.o.soldOut.next(snap(false)); t.o.priceOverrides.next(snap(false)); t.o.deliveryFee.next(snap(false));
 assert.deepEqual(t.vistos, ["falhou"], "falhou não vira pronto");
+
+// --- depois de pronto: queda e volta da conexão com a loja
+t = ligar();
+t.o.priceOverrides.next(snap(true));
+assert.deepEqual(t.sync, [], "antes de carregar não conta como queda");
+for (const x of Object.values(t.o)) x.next(snap(false));
+assert.deepEqual([t.vistos, t.sync], [["pronto"], []]);
+t.o.priceOverrides.next(snap(true)); t.o.hiddenItems.next(snap(true));
+assert.deepEqual(t.sync, [false], "avisa uma vez");
+t.o.priceOverrides.next(snap(false));
+assert.deepEqual(t.sync, [false], "ainda falta um voltar");
+t.o.hiddenItems.next(snap(false));
+assert.deepEqual(t.sync, [false, true]);
+t.o.soldOut.error(new Error("x"));
+assert.deepEqual(t.sync, [false, true, false]);
+
+// --- pedido guardado antes de recarregar
+const d = caixa();
+saveDraft(d, { customerName: "A", quantities: { x: 2 } });
+assert.deepEqual(takeDraft(d), { customerName: "A", quantities: { x: 2 } });
+assert.equal(takeDraft(d), null, "volta uma vez só");
+d.setItem("sooba_pedido_salvo", "{quebrado");
+assert.equal(takeDraft(d), null);
+assert.equal(takeDraft(null), null);
+saveDraft(null, {}); saveDraft(quebrada, {});
+
+// --- aba parada muito tempo
+{
+  const ouvintes = {}; let estado = "visible"; let agora = 1_000_000; const realNow = Date.now; Date.now = () => agora;
+  globalThis.document = { get visibilityState() { return estado; }, addEventListener: (n, f) => { ouvintes[n] = f; }, removeEventListener: (n) => { delete ouvintes[n]; } };
+  let voltas = 0;
+  const parar = watchLongAbsence(30, () => voltas++);
+  const sair = (min) => { estado = "hidden"; ouvintes.visibilitychange(); agora += min * 60_000; estado = "visible"; ouvintes.visibilitychange(); };
+  sair(5); assert.equal(voltas, 0); sair(29); assert.equal(voltas, 0); sair(31); assert.equal(voltas, 1);
+  estado = "visible"; ouvintes.visibilitychange(); assert.equal(voltas, 1, "sem ter saído, não conta");
+  parar(); assert.equal(ouvintes.visibilitychange, undefined);
+  Date.now = realNow;
+}
 
 // --- versão nova
 const versao = async (atual, resposta) => {
