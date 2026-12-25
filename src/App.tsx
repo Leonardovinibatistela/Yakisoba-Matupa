@@ -351,7 +351,9 @@ export default function App() {
     try { stored = window.sessionStorage.getItem("sooba_recarregou"); } catch { stored = null; }
     return [stored, new URLSearchParams(window.location.search).get("v")]; // o ?v= vale quando o aparelho não guarda nada
   });
-  const blockReason: SiteBlock["reason"] = newVersion !== null && !alreadyReloaded.includes(newVersion) ? "versao" : offline ? "conexao" : null;
+  // Se o aparelho não consegue guardar o pedido, versão nova não trava (recarregar apagaria o carrinho; os preços já vêm ao vivo).
+  const [canKeepDraft] = useState(() => { try { window.sessionStorage.setItem("sooba_teste", "1"); window.sessionStorage.removeItem("sooba_teste"); return true; } catch { return false; } });
+  const blockReason: SiteBlock["reason"] = newVersion !== null && canKeepDraft && !alreadyReloaded.includes(newVersion) ? "versao" : offline ? "conexao" : null;
   useEffect(() => { if (menuStatus === "falhou") track("menu_failed"); }, [menuStatus]);
   useEffect(() => { if (menuSlow && !menuReady) track("menu_slow"); }, [menuSlow]);
   const [soldOutIds, setSoldOutIds] = useState<Set<string>>(new Set());
@@ -486,7 +488,6 @@ export default function App() {
   const [offlineOnUpdate, setOfflineOnUpdate] = useState(false);
   // Sempre o pedido mais recente, pra salvar o que estiver na tela no instante de sair.
   const draftRef = useRef<OrderDraft | null>(null);
-  const [canKeepDraft] = useState(() => { try { window.sessionStorage.setItem("sooba_teste", "1"); window.sessionStorage.removeItem("sooba_teste"); return true; } catch { return false; } });
   // Recarrega guardando o pedido; ele volta quando o cardápio atualizado aparecer.
   const reloadKeepingOrder = async (version: string | null) => {
     if (reloading.current) return;
