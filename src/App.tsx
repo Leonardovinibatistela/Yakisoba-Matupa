@@ -3,6 +3,8 @@ import { newOrderId, registerOrderWithRetry, subscribeNextOrderNumber, type Orde
 import { addonSections, menuSections, type MenuItem } from "./menuData";
 import { formatDaysLabel, subscribeDailyCombos, type DailyCombo } from "./dailyCombos";
 import { subscribeSoldOutItems } from "./soldOut";
+import { subscribeMenuReady, type MenuStatus } from "./menuReady";
+import { freshSiteEnabled, watchNewVersion } from "./freshSite";
 import { subscribePriceOverrides } from "./priceOverrides";
 import { subscribePhotoOverrides } from "./photoOverrides";
 import { subscribeNameOverrides } from "./nameOverrides";
@@ -310,6 +312,19 @@ export default function App() {
   const [failedOrder, setFailedOrder] = useState<{ id: string; payload: OrderPayload } | null>(null);
   const [retryingFailedOrder, setRetryingFailedOrder] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Cardápio e pedido só depois que o servidor confirmar os preços atuais (ver menuReady.ts).
+  const [freshSite] = useState(() => {
+    let storage: Storage | null = null;
+    try { storage = window.localStorage; } catch { storage = null; }
+    return freshSiteEnabled(window.location.search, storage);
+  });
+  const [menuStatus, setMenuStatus] = useState<MenuStatus>("carregando");
+  useEffect(() => (freshSite ? subscribeMenuReady(setMenuStatus) : undefined), [freshSite]);
+  const [menuSlow, setMenuSlow] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setMenuSlow(true), 10000); return () => clearTimeout(timer); }, []);
+  const menuReady = !freshSite || menuStatus === "pronto";
+  const [newVersion, setNewVersion] = useState<string | null>(null);
+  useEffect(() => (freshSite ? watchNewVersion(setNewVersion) : undefined), [freshSite]);
   const [soldOutIds, setSoldOutIds] = useState<Set<string>>(new Set());
   useEffect(() => subscribeSoldOutItems(setSoldOutIds), []);
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
@@ -431,9 +446,18 @@ export default function App() {
     }, { threshold: 0.1, rootMargin: "0px 0px -5% 0px" });
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, []);
+  }, [menuReady]);
   const cartItems = useMemo(() => withoutOrphanExtras(Object.keys(quantities).filter((id) => quantities[id] > 0).map((id) => resolveCartLine(id, itemsById, priceOverrides, photoOverrides, nameOverrides, checkoutExtras ?? [])).filter((line): line is CartLine => line !== null)), [quantities, itemsById, priceOverrides, photoOverrides, nameOverrides, checkoutExtras]);
   const totalQuantity = cartItems.reduce((total, item) => total + quantities[item.id], 0);
+  // Versão nova publicada: recarrega sozinho, mas só sem carrinho, confirmação ou aviso de falha na tela (não perde nada do cliente).
+  useEffect(() => {
+    if (!newVersion || cartItems.length > 0 || cartOpen || failedOrder || confirmedOrderNumber !== null) return;
+    // Uma vez por versão: se o servidor ainda entregar a página antiga, não fica recarregando sem parar.
+    try { if (window.sessionStorage.getItem("sooba_recarregou") === newVersion) return; window.sessionStorage.setItem("sooba_recarregou", newVersion); } catch { return; }
+    const url = new URL(window.location.href);
+    url.searchParams.set("v", newVersion);
+    window.location.replace(url.toString());
+  }, [newVersion, cartItems.length, cartOpen, failedOrder, confirmedOrderNumber]);
   const subtotal = cartItems.reduce((total, item) => total + lineTotalOf(item, quantities[item.id]), 0);
   // Tirou todos os pratos: zera também os adicionais que sobraram (senão voltariam sozinhos quando o cliente escolhesse outro prato).
   useEffect(() => {
@@ -480,7 +504,7 @@ export default function App() {
     }, { threshold: 0.5 });
     observer.observe(heading);
     return () => observer.disconnect();
-  }, []);
+  }, [menuReady]);
   useEffect(() => { if (cartOpen && cartItems.length > 0) track("view_cart", { currency: "BRL", value: total, items_count: cartItems.length }); }, [cartOpen]);
   useEffect(() => { if (cartItems.length > 0 && (customerName.trim() || customerPhone.trim())) trackOnce("begin_checkout", "begin_checkout", { currency: "BRL", value: total, items_count: cartItems.length }); }, [customerName, customerPhone]);
   const deliveryQuote: DeliveryQuote = { config: distanceConfig, flatFee, geo, quotedFee, outOfRange, ready: deliveryReady, requestLocation, zones: zoneQuote ? { options: zoneOptions, outsideAlways: zonesConfig === null || defaultFee(zonesConfig) === null, pick, quote: zoneQuote, feeChanged: zoneFeeChanged, choose: setZonePick } : null };
@@ -523,7 +547,7 @@ export default function App() {
     saveOrder(failedOrder.id, failedOrder.payload).finally(() => setRetryingFailedOrder(false));
   };
   const checkout = () => {
-    if (!cartItems.length || !storeOpen || emergencyPaused || isSubmitting) return;
+    if (!menuReady || !cartItems.length || !storeOpen || emergencyPaused || isSubmitting) return;
     if (!customerName.trim() || !customerPhone.trim()) return;
     if (deliveryType === "entrega" && (!location.trim() || !houseNumber.trim() || !neighborhood.trim())) return;
     if (deliveryType === "entrega" && !deliveryReady) return;
@@ -599,11 +623,15 @@ export default function App() {
       : !storeOpen && <div className="relative z-30 mt-[72px] bg-[#ff5a19] px-5 py-3 text-center text-sm font-bold text-white">🕒 Estamos fechados agora — funcionamos {STORE_HOURS_LABEL}. Dá pra ver o cardápio, mas os pedidos só abrem no nosso horário.</div>}
     <main>
       <section id="inicio" className="relative isolate flex min-h-[560px] items-end overflow-hidden pt-[72px] sm:min-h-[790px] lg:min-h-[820px]" aria-labelledby="hero-title"><img src="sooba-hero.jpg" alt="Prato de yakisoba e seleção de sushi (uramaki, sashimi de salmão) do Sooba sobre mesa escura" className="absolute inset-0 -z-20 h-full w-full object-cover object-[62%_center] motion-safe:animate-[hero-in_1.2s_ease-out_both]" /><div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(16,13,12,.96)_0%,rgba(16,13,12,.80)_34%,rgba(16,13,12,.24)_75%),linear-gradient(0deg,rgba(16,13,12,.94)_0%,transparent_49%)]" /><div className="hero-glow absolute -left-28 top-36 -z-10 h-72 w-72 rounded-full bg-[#ff4d12]/20 blur-[105px]" /><div className="mx-auto w-full max-w-7xl px-5 pb-10 pt-10 sm:pb-20 sm:pt-24 lg:px-8 lg:pb-24"><div className="max-w-[655px]"><p className="reveal-up text-xs font-bold uppercase tracking-[0.23em] text-[#ff7c50]">Comida japonesa: sushi e yakisoba delivery em Matupá e Peixoto de Azevedo</p><div className="reveal-up delay-1 mt-4 overflow-hidden"><p className="font-display text-[clamp(4.2rem,11vw,8.8rem)] font-black leading-[.76] tracking-[-0.105em] text-white">SOOBA<span className="text-[#ff5a19]">.</span></p></div><h1 id="hero-title" className="reveal-up delay-2 mt-7 max-w-xl font-display text-[clamp(2.25rem,4.3vw,4.4rem)] font-extrabold leading-[.95] tracking-[-0.07em] text-[#fff9f3]">Seu delivery favorito de sushi e yakisoba.</h1><p className="reveal-up delay-3 mt-5 max-w-md text-base leading-relaxed text-white/70 sm:text-lg">Uramaki, sashimi de salmão e yakisoba, prontos pra pedir. A gente prepara em Matupá, você confirma pelo WhatsApp.</p><div className="reveal-up delay-4 mt-8 flex flex-wrap gap-3"><a href="#menu" className="group inline-flex items-center gap-2 rounded-full bg-[#ff5a19] px-5 py-3.5 text-sm font-bold text-white shadow-[0_12px_35px_rgba(255,90,25,.24)] transition hover:-translate-y-0.5 hover:bg-[#ff6a2e]">Ver cardápio <ArrowIcon className="h-4 w-4 transition group-hover:translate-x-0.5" /></a><a href="https://wa.me/556692026783" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.07] px-5 py-3.5 text-sm font-bold text-white backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-white/[0.14]"><WhatsAppIcon className="h-4 w-4" /> Pedir no WhatsApp</a></div></div></div><a href="#menu" className="absolute bottom-7 right-6 hidden items-center gap-3 text-[10px] font-bold uppercase tracking-[.2em] text-white/60 lg:flex"><span className="h-px w-9 bg-white/30" /> Explore o cardápio</a></section>
+      {menuReady ? <>
       <FeaturedStrip cards={featuredCards} quantities={quantities} setQuantity={setQuantity} addYakiInstance={addYakiInstance} />
       <MenuSectionView quantities={quantities} setQuantity={setQuantity} addYakiInstance={addYakiInstance} removeYakiInstance={removeYakiInstance} activeSection={activeSection} changeSection={changeSection} cartItems={cartItems} subtotal={subtotal} total={total} checkout={checkout} deliveryType={deliveryType} setDeliveryType={setDeliveryType} deliveryFee={deliveryFee} cutlery={cutlery} setCutlery={setCutlery} chopstickAdapter={chopstickAdapter} setChopstickAdapter={setChopstickAdapter} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} pixCopied={pixCopied} setPixCopied={setPixCopied} storeOpen={storeOpen} emergencyPaused={emergencyPaused} notes={notes} setNotes={setNotes} customerName={customerName} setCustomerName={setCustomerName} customerPhone={customerPhone} setCustomerPhone={setCustomerPhone} location={location} setLocation={setLocation} houseNumber={houseNumber} setHouseNumber={setHouseNumber} neighborhood={neighborhood} setNeighborhood={setNeighborhood} soldOutIds={soldOutIds} priceOverrides={priceOverrides} photoOverrides={photoOverrides} nameOverrides={nameOverrides} descriptionOverrides={descriptionOverrides} customItems={customItems} hiddenIds={hiddenIds} />
+      </> : <MenuUnavailable problem={menuStatus === "falhou" || menuSlow} />}
       <section className="border-y border-white/[0.08] bg-[#171211] py-6" aria-label="Destaques do Sooba"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-10 gap-y-3 px-5 text-xs font-semibold uppercase tracking-[0.16em] text-white/55 lg:px-8"><span className="text-white/85">Sushi com presença</span><span className="hidden h-1 w-1 rounded-full bg-[#ff5a19] sm:block" /><span>Yakisoba feito na hora</span><span className="hidden h-1 w-1 rounded-full bg-[#ff5a19] sm:block" /><span>Pedido direto no WhatsApp</span></div></section>
+      {menuReady && <>
       <NoveltyHighlight quantities={quantities} setQuantity={setQuantity} />
       <PromoCarousel quantities={quantities} setQuantity={setQuantity} combos={dailyCombos} />
+      </>}
       <section id="sobre" className="bg-[#100d0c] py-20 sm:py-28" aria-labelledby="sobre-title"><div className="mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-[.82fr_1.18fr] lg:items-end lg:gap-24 lg:px-8"><div className="reveal-on-scroll"><p className="text-xs font-bold uppercase tracking-[.22em] text-[#ff7548]">Do corte à wok</p><h2 id="sobre-title" className="mt-4 max-w-md font-display text-4xl font-extrabold leading-[.96] tracking-[-.065em] text-white sm:text-5xl">Duas vontades. Um pedido memorável.</h2><p className="mt-6 max-w-md text-base leading-relaxed text-white/62">Sushi para quem quer delicadeza. Yakisoba para quem quer intensidade. No Sooba, você escolhe os dois sem abrir mão do sabor.</p><a href="#menu" className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-[#ff7c50] transition hover:text-[#ff9b79]">Montar meu pedido <ArrowIcon className="h-4 w-4" /></a></div><div className="grid grid-cols-2 gap-3 sm:gap-5"><figure className="reveal-on-scroll group relative col-span-1 aspect-[4/5] overflow-hidden bg-[#201817]"><img src="sooba-sushi.jpg" alt="Sushi, sashimi e hot rolls preparados pelo Sooba" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" /><figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-5 pb-5 pt-16 text-sm font-semibold text-white">Sushi que chama atenção</figcaption></figure><figure className="reveal-on-scroll delay-1 group relative mt-10 aspect-[4/5] overflow-hidden bg-[#201817] sm:mt-14"><img src="sooba-yakisoba.jpg" alt="Yakisoba com carne, legumes frescos e macarrão preparado pelo Sooba" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" /><figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-5 pb-5 pt-16 text-sm font-semibold text-white">Yakisoba de verdade</figcaption></figure></div></div></section>
       <section className="bg-[#171211] py-20 sm:py-28" aria-labelledby="processo-title"><div className="mx-auto max-w-7xl px-5 lg:px-8"><div className="max-w-lg reveal-on-scroll"><p className="text-xs font-bold uppercase tracking-[.22em] text-[#ff7548]">Sem complicação</p><h2 id="processo-title" className="mt-4 font-display text-4xl font-extrabold leading-[.96] tracking-[-.065em] text-white sm:text-5xl">Do cardápio à sua mesa em poucos toques.</h2></div><div className="mt-12 grid gap-10 border-t border-white/10 pt-8 sm:grid-cols-3 sm:gap-8">{["Escolha", "Monte", "Confirme"].map((step, index) => <div key={step} className={`reveal-on-scroll delay-${index + 1}`}><span className="font-display text-6xl font-black tracking-[-.1em] text-[#ff5a19]">0{index + 1}</span><h3 className="mt-5 text-xl font-bold text-white">{step} seu sabor</h3><p className="mt-3 max-w-xs text-sm leading-relaxed text-white/55">{index === 0 ? "Navegue pelo cardápio e encontre o seu pedido ideal." : index === 1 ? "Adicione tudo ao Meu Pedido e acompanhe o total." : "Envie no WhatsApp para pagamento e confirmação."}</p></div>)}</div></div></section>
       <section className="bg-[#f5f0eb] py-20 text-[#191514] sm:py-28" aria-labelledby="voices-title"><div className="mx-auto max-w-7xl px-5 lg:px-8"><p className="text-xs font-bold uppercase tracking-[.22em] text-[#db4611]">Feito para matar a vontade</p><h2 id="voices-title" className="mt-4 max-w-xl font-display text-4xl font-extrabold leading-[.96] tracking-[-.065em] sm:text-5xl">Quando dá vontade de Sooba, você entende.</h2><div className="mt-12 grid gap-0 divide-y divide-[#1a1513]/15 border-y border-[#1a1513]/15 sm:grid-cols-3 sm:divide-x sm:divide-y-0">{[["O yakisoba chega com aquele cheirinho que abre o apetite antes da primeira garfada.", "Pedido de yakisoba"], ["Sushi bonito, saboroso e perfeito para transformar a noite em casa.", "Pedido de sushi"], ["O melhor é montar tudo e resolver o pedido no WhatsApp, sem enrolação.", "Pedido misto"]].map(([quote, label], index) => <figure key={label} className={`reveal-on-scroll py-7 sm:px-8 ${index === 0 ? "sm:pl-0" : ""}`}><blockquote className="font-display text-xl font-bold leading-snug tracking-[-.035em] text-[#2a211d]">“{quote}”</blockquote><figcaption className="mt-5 text-xs font-bold uppercase tracking-[.16em] text-[#946f5c]">{label}</figcaption></figure>)}</div></div></section>
@@ -623,6 +651,20 @@ export default function App() {
       </div>
     </div>}
   </div></CheckoutExtrasContext.Provider></DeliveryQuoteContext.Provider></CustomSectionsContext.Provider></MenuLayoutContext.Provider>;
+}
+
+// No lugar do cardápio enquanto os preços atuais não chegam: nenhum preço aparece e não dá pra pedir.
+function MenuUnavailable({ problem }: { problem: boolean }) {
+  return <section id="menu" className="flex min-h-[55vh] scroll-mt-20 flex-col items-center justify-center bg-[#f5f0eb] px-5 py-16 text-center text-[#191514]" aria-live="polite">
+    {problem ? <>
+      <h2 className="font-display text-2xl font-extrabold">Não conseguimos carregar o cardápio atualizado</h2>
+      <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[#5f5148]">Pra você não pedir com preço antigo, o pedido pelo site fica desligado até carregar. Confira a internet e recarregue. Se continuar, abra o site no Chrome ou peça pelo WhatsApp.</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <button type="button" onClick={() => window.location.reload()} className="min-h-[48px] rounded-full bg-[#ff5a19] px-6 text-sm font-bold text-white">Recarregar</button>
+        <a href="https://wa.me/556692026783" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[48px] items-center rounded-full border border-[#191514]/25 px-6 text-sm font-bold">Pedir pelo WhatsApp</a>
+      </div>
+    </> : <p className="animate-pulse text-sm font-semibold text-[#5f5148]">Carregando o cardápio com os preços de hoje…</p>}
+  </section>;
 }
 
 function NoveltyHighlight({ quantities, setQuantity }: { quantities: Record<string, number>; setQuantity: (id: string, nextQuantity: number) => void }) {

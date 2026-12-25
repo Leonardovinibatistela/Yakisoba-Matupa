@@ -14,6 +14,10 @@ const buildIdPlugin = {
   name: "build-id",
   apply: "build" as const,
   transformIndexHtml: (html: string) => html.replace("</head>", `  <meta name="build-id" content="${buildId}" />\n  </head>`),
+  // Mesmo número num arquivo à parte: o site do cliente confere só ele pra saber se saiu versão nova.
+  generateBundle(this: { emitFile: (file: { type: "asset"; fileName: string; source: string }) => void }) {
+    this.emitFile({ type: "asset", fileName: "version.txt", source: buildId });
+  },
 };
 
 // https://vite.dev/config/
