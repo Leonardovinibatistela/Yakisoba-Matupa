@@ -1,8 +1,8 @@
 // Chaves da "atualização" do site do cliente (menu só com preço confirmado + conferência de versão). Sem Firebase, dá pra testar.
 
-// Enquanto for false, só quem abrir o site com ?atualizado=1 usa o comportamento novo (o aparelho lembra; ?atualizado=0 desliga).
-// Depois de testado no ar, vira true e vale pra todo mundo.
-export const FRESH_SITE_FOR_EVERYONE = false;
+// Liberado pra todo mundo em 24/12/2026. Se precisar voltar atrás, false: aí só quem abrir com ?atualizado=1 usa
+// o comportamento novo (o aparelho lembra; ?atualizado=0 desliga).
+export const FRESH_SITE_FOR_EVERYONE = true;
 const STORAGE_KEY = "sooba_atualizado";
 
 type FlagStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;

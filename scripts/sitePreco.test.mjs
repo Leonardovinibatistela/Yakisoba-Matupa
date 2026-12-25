@@ -6,16 +6,17 @@ import { freshSiteEnabled, watchNewVersion, FRESH_SITE_FOR_EVERYONE } from "../s
 // --- chave do teste
 const caixa = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
 const s = caixa();
-assert.equal(FRESH_SITE_FOR_EVERYONE, false);
-assert.equal(freshSiteEnabled("", s), false, "cliente comum não muda");
-assert.equal(freshSiteEnabled("?atualizado=1", s), true);
-assert.equal(freshSiteEnabled("", s), true, "o aparelho lembra");
-assert.equal(freshSiteEnabled("?atualizado=0", s), false);
-assert.equal(freshSiteEnabled("", s), false);
-assert.equal(freshSiteEnabled("", null, true), true, "liberado vale pra todo mundo");
+assert.equal(FRESH_SITE_FOR_EVERYONE, true, "liberado pra todos em 24/12/2026");
+assert.equal(freshSiteEnabled("", s), true, "cliente comum tem a trava");
+assert.equal(freshSiteEnabled("?atualizado=0", s), true, "liberado: não se desliga pelo endereço");
+assert.equal(freshSiteEnabled("", s, false), false, "chave desligada: cliente comum não muda");
+assert.equal(freshSiteEnabled("?atualizado=1", s, false), true);
+assert.equal(freshSiteEnabled("", s, false), true, "o aparelho lembra");
+assert.equal(freshSiteEnabled("?atualizado=0", s, false), false);
+assert.equal(freshSiteEnabled("", s, false), false);
 const quebrada = { getItem: () => { throw new Error("x"); }, setItem: () => { throw new Error("x"); }, removeItem: () => {} };
-assert.equal(freshSiteEnabled("?atualizado=1", quebrada), true);
-assert.equal(freshSiteEnabled("", quebrada), false);
+assert.equal(freshSiteEnabled("?atualizado=1", quebrada, false), true);
+assert.equal(freshSiteEnabled("", quebrada, false), false);
 
 // --- trava: só libera quando o SERVIDOR responde os três
 const stubs = {
