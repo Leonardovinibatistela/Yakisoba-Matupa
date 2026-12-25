@@ -125,3 +125,9 @@ export const addonSections: MenuSection[] = [
 
 // Os combos da "Promoção do dia" agora são gerenciados pelo admin (ver
 // src/dailyCombos.ts) — não ficam mais fixos aqui no código.
+
+// Um jeito só de escrever preço: "R$ 33,90" (os textos acima tinham "R$33,90" e "$89", diferentes dos preços
+// trocados pelo painel). O número em `price` é quem manda.
+for (const section of [...menuSections, ...addonSections]) {
+  for (const item of section.items) item.priceLabel = item.price.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
