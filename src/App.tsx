@@ -1,7 +1,8 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { newOrderId, registerOrderWithRetry, subscribeNextOrderNumber, type OrderPayload } from "./orders";
 import { addonSections, menuSections, type MenuItem } from "./menuData";
-import { unavailableCartIds } from "./cartAvailability";
+import { keepAddonsWithDish, unavailableCartIds } from "./cartAvailability";
+import { BUSINESS_DAY_END_HOUR } from "./manualOpenRule";
 import { formatDaysLabel, subscribeDailyCombos, type DailyCombo } from "./dailyCombos";
 import { subscribeSoldOutItems } from "./soldOut";
 import { subscribeMenuReady, type MenuStatus } from "./menuReady";
@@ -479,10 +480,11 @@ export default function App() {
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [menuReady]);
-  const cartItems = useMemo(() => withoutOrphanExtras(Object.keys(quantities).filter((id) => quantities[id] > 0).map((id) => resolveCartLine(id, itemsById, priceOverrides, photoOverrides, nameOverrides, checkoutExtras ?? [])).filter((line): line is CartLine => line !== null)), [quantities, itemsById, priceOverrides, photoOverrides, nameOverrides, checkoutExtras]);
+  const cartItems = useMemo(() => withoutOrphanExtras(keepAddonsWithDish(Object.keys(quantities).filter((id) => quantities[id] > 0).map((id) => resolveCartLine(id, itemsById, priceOverrides, photoOverrides, nameOverrides, checkoutExtras ?? [])).filter((line): line is CartLine => line !== null))), [quantities, itemsById, priceOverrides, photoOverrides, nameOverrides, checkoutExtras]);
   const totalQuantity = cartItems.reduce((total, item) => total + quantities[item.id], 0);
   // Esgotou, foi excluído ou é combo de outro dia: o pedido não sai enquanto o cliente não tirar.
-  const unavailableIds = unavailableCartIds(cartItems.map((line) => line.id), { hidden: hiddenIds, soldOut: soldOutIds, comboDays: new Map(dailyCombos.map((combo) => [combo.id, combo.days])), today: todayDay });
+  const validDays = [todayDay, new Date(Date.now() - BUSINESS_DAY_END_HOUR * 3600_000).getDay()];
+  const unavailableIds = unavailableCartIds(cartItems.map((line) => line.id), { hidden: hiddenIds, soldOut: soldOutIds, comboDays: new Map(dailyCombos.map((combo) => [combo.id, combo.days])), validDays });
   // Vira true quando o pedido guardado já foi devolvido pra tela.
   const draftRestored = useRef(false);
   // Recarregamento já pedido: a página ainda roda um instante antes de sair, e não pode consumir o pedido guardado.
