@@ -15,6 +15,7 @@ import {
   type CatalogItem, type Cutlery, type ManualOrderForm, type ManualSource, type PaymentMethod,
 } from "./manualOrderLogic";
 
+const NOTHING_NEW = "Nada novo foi gravado";
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const inputClass = "min-h-[44px] w-full rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[16px] text-white outline-none placeholder:text-white/30 focus:border-[#ff6b32] md:min-h-0 md:text-sm";
 const labelClass = "text-[10px] font-bold uppercase tracking-[.14em] text-white/45";
@@ -191,7 +192,7 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
       .then((orderNumber) => {
         orderIdRef.current = null;
         // A tentativa que "falhou" tinha gravado: nada novo entrou, e outro cliente pedindo igual ficaria sem pedido.
-        if (reused && alreadySaved) { setError(`Nada novo foi gravado: a tentativa anterior já tinha entrado como Pedido #${orderNumber}. Se for outro cliente, toque em Registrar de novo.`); return; }
+        if (reused && alreadySaved) { setError(`${NOTHING_NEW}: a tentativa anterior já tinha entrado como Pedido #${orderNumber}. Se for outro cliente, toque em Registrar de novo.`); return; }
         setDone({ orderNumber, total: result.payload.total });
         resetForm();
         // O botão fica lá embaixo e o aviso de sucesso no topo: leva a tela até o aviso.
@@ -377,6 +378,8 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
       <div className="fixed bottom-0 left-[var(--admin-sidebar-w,0px)] right-0 z-30 border-t border-white/15 bg-[#171211]/95 backdrop-blur">
         <div className="mx-auto max-w-5xl px-5 py-3 sm:px-8">
           {error && <p role="alert" className="mb-2 text-xs font-semibold leading-relaxed text-red-400">{error}</p>}
+          {/* Sem isto os itens deste cliente ficam na tela e vão junto no pedido do próximo telefonema. */}
+          {error?.startsWith(NOTHING_NEW) && <button type="button" onClick={resetForm} className="mb-2 min-h-[44px] rounded-full border border-white/25 px-4 text-xs font-bold text-white/85">É o mesmo cliente: limpar</button>}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] text-white/50">{parentLines.length} {parentLines.length === 1 ? "item" : "itens"}{deliveryType === "entrega" ? ` · entrega ${money(fee)}` : ""}</p>
