@@ -21,8 +21,11 @@ service cloud.firestore {
     match /counters/orders {
       allow get: if true;
       allow create: if request.resource.data.current == 1;
-      allow update: if (request.resource.data.current == resource.data.get('current', 0) + 1 && resource.data.get('current', 0) < 100)
-        || (request.resource.data.current == 1 && resource.data.get('current', 0) >= 100);
+      // Só o número (inteiro) pode ser gravado aqui; nenhum outro campo.
+      allow update: if request.resource.data.keys().hasOnly(['current'])
+        && request.resource.data.current is int
+        && ((request.resource.data.current == resource.data.get('current', 0) + 1 && resource.data.get('current', 0) < 100)
+          || (request.resource.data.current == 1 && resource.data.get('current', 0) >= 100));
       allow delete: if false;
     }
 
@@ -42,7 +45,8 @@ service cloud.firestore {
         && request.resource.data.customerPhone.size() <= 30
         && request.resource.data.items is list
         && request.resource.data.items.size() > 0
-        && request.resource.data.items.size() <= 30
+        // 100 linhas: pedido grande de grupo (vários yakisobas com acompanhamento) passava de 30 e era recusado.
+        && request.resource.data.items.size() <= 100
         && request.resource.data.subtotal is number
         && request.resource.data.subtotal >= 0
         && request.resource.data.subtotal <= 5000
@@ -59,7 +63,11 @@ service cloud.firestore {
         && request.resource.data.notes.size() <= 500
         && request.resource.data.location is string
         && request.resource.data.location.size() <= 300
+        // O total tem que ser a soma do subtotal com a entrega (folga de 1 centavo pras contas com vírgula).
+        && math.abs(request.resource.data.total - (request.resource.data.subtotal + request.resource.data.deliveryFee)) < 0.011
         && request.resource.data.orderNumber is int
+        // O número do pedido é o do contador, gravado na mesma operação: ninguém inventa número.
+        && request.resource.data.orderNumber == getAfter(/databases/$(database)/documents/counters/orders).data.current
         && request.resource.data.createdAt == request.time;
       allow read, update, delete: if isAdmin();
     }
