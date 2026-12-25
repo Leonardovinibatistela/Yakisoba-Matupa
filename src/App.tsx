@@ -323,6 +323,8 @@ export default function App() {
   const [menuSlow, setMenuSlow] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setMenuSlow(true), 10000); return () => clearTimeout(timer); }, []);
   const menuReady = !freshSite || menuStatus === "pronto";
+  // Pedidos ainda sendo gravados na loja: enquanto houver um, a página não pode recarregar (perderia o pedido).
+  const [savingOrders, setSavingOrders] = useState(0);
   const [newVersion, setNewVersion] = useState<string | null>(null);
   useEffect(() => (freshSite ? watchNewVersion(setNewVersion) : undefined), [freshSite]);
   const [soldOutIds, setSoldOutIds] = useState<Set<string>>(new Set());
@@ -451,13 +453,13 @@ export default function App() {
   const totalQuantity = cartItems.reduce((total, item) => total + quantities[item.id], 0);
   // Versão nova publicada: recarrega sozinho, mas só sem carrinho, confirmação ou aviso de falha na tela (não perde nada do cliente).
   useEffect(() => {
-    if (!newVersion || cartItems.length > 0 || cartOpen || failedOrder || confirmedOrderNumber !== null) return;
+    if (!newVersion || cartItems.length > 0 || cartOpen || savingOrders > 0 || failedOrder || confirmedOrderNumber !== null) return;
     // Uma vez por versão: se o servidor ainda entregar a página antiga, não fica recarregando sem parar.
     try { if (window.sessionStorage.getItem("sooba_recarregou") === newVersion) return; window.sessionStorage.setItem("sooba_recarregou", newVersion); } catch { return; }
     const url = new URL(window.location.href);
     url.searchParams.set("v", newVersion);
     window.location.replace(url.toString());
-  }, [newVersion, cartItems.length, cartOpen, failedOrder, confirmedOrderNumber]);
+  }, [newVersion, cartItems.length, cartOpen, savingOrders, failedOrder, confirmedOrderNumber]);
   const subtotal = cartItems.reduce((total, item) => total + lineTotalOf(item, quantities[item.id]), 0);
   // Tirou todos os pratos: zera também os adicionais que sobraram (senão voltariam sozinhos quando o cliente escolhesse outro prato).
   useEffect(() => {
@@ -533,14 +535,15 @@ export default function App() {
   const changeSection = (id: string, scroll = true) => { setActiveSection(id); if (scroll) { track("select_section", { section_id: id }); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); } };
   // Grava o pedido no sistema da loja (roda em segundo plano, depois do WhatsApp já aberto).
   // Se não der nem depois de tentar de novo, avisa o cliente na tela em vez de engolir o erro.
-  const saveOrder = (orderId: string, payload: OrderPayload) => registerOrderWithRetry(payload, orderId)
+  const saveOrder = (orderId: string, payload: OrderPayload) => { setSavingOrders((n) => n + 1); return registerOrderWithRetry(payload, orderId)
     .then((orderNumber) => {
       setFailedOrder(null);
       setConfirmedOrderNumber(orderNumber);
       setConfirmedEstimate(estimatedTimeNotice(payload.deliveryType, Date.now()));
       setTimeout(() => setConfirmedOrderNumber(null), 10000);
     })
-    .catch(() => { track("order_save_failed"); setFailedOrder({ id: orderId, payload }); });
+    .catch(() => { track("order_save_failed"); setFailedOrder({ id: orderId, payload }); })
+    .finally(() => setSavingOrders((n) => n - 1)); };
   const retryFailedOrder = () => {
     if (!failedOrder || retryingFailedOrder) return;
     setRetryingFailedOrder(true);
