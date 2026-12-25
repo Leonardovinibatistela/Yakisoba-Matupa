@@ -6,6 +6,8 @@
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
+      // No painel o Analytics fica desligado: os links de lá levam nome e telefone do cliente.
+      if (location.hash.startsWith('#admin')) window['ga-disable-G-YVWZ9EH80Z'] = true;
       gtag('js', new Date());
       gtag('config', 'G-YVWZ9EH80Z');
     </script>

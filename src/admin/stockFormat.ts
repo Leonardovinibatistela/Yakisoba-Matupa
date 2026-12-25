@@ -3,6 +3,8 @@ import type { IngredientUnit } from "./ingredients";
 export const UNIT_LABELS: Record<IngredientUnit, string> = { kg: "kg", g: "g", l: "litros", ml: "ml", un: "unidades" };
 
 export const parseNumber = (raw: string): number => Number(raw.trim().replace(",", "."));
+// Só pra campo em reais (nunca pra quantidade): "1.500" e "1.500,00" são mil e quinhentos.
+export const parseReais = (raw: string): number => parseNumber(/^\s*[1-9]\d{0,2}(\.\d{3})+(,\d{1,2})?\s*$/.test(raw) ? raw.replace(/\./g, "") : raw);
 export const formatNumber = (value: number): string => value.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 /** Número como texto editável (vírgula decimal, no máximo 3 casas). */
 export const toDraft = (value: number): string => String(Math.round(value * 1000) / 1000).replace(".", ",");

@@ -9,6 +9,7 @@ import ZonePicker from "../ZonePicker";
 import { toMenuSection, type CustomSection } from "../customSections";
 import { newOrderId, registerOrderWithRetry } from "../orders";
 import { SAVE_FAILED, normalize, parseNumber, toDraft, withTimeout } from "./stockFormat";
+import { BUSINESS_DAY_END_HOUR } from "../manualOpenRule";
 import {
   ADDON_SEPARATOR, INSTANCE_SEPARATOR, MANUAL_SOURCES, MAX_NAME_LENGTH, MAX_PHONE_LENGTH, addonCartId, baseItemId, buildCatalog, buildLines, buildManualOrderPayload, linesSubtotal, round2,
   type CatalogItem, type Cutlery, type ManualOrderForm, type ManualSource, type PaymentMethod,
@@ -85,6 +86,7 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
   const [done, setDone] = useState<{ orderNumber: number; total: number } | null>(null);
   // Código do pedido fixo durante as tentativas (um duplo clique ou uma nova tentativa nunca cria dois pedidos).
   const orderIdRef = useRef<string | null>(null);
+  const orderContentRef = useRef("");
   const instanceSeq = useRef(0);
   const topRef = useRef<HTMLDivElement>(null);
   const orderColumnRef = useRef<HTMLDivElement>(null);
@@ -100,14 +102,17 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
     setFeeTouched(false);
   }, [zoneId]);
 
+  // Dia de funcionamento (vira às 2h): a tela fica montada a noite inteira e os combos têm que trocar sozinhos, sem sumir no meio de um pedido à meia-noite.
+  const comboDate = new Date(Date.now() - BUSINESS_DAY_END_HOUR * 3600_000);
+  const comboDay = comboDate.toDateString();
   const catalog = useMemo(() => {
     // keepEmptySections: um item movido pra uma seção que ficou sem itens visíveis tem que cair nela (como no site); as vazias saem depois de arrumar.
-    const built = buildCatalog({ menuSections: [...menuSections, ...customSections.map(toMenuSection)], addonSections, customItems, dailyCombos: dailyCombos ?? [], soldOutIds, hiddenIds, priceOverrides, nameOverrides, today: new Date(), keepEmptySections: true });
+    const built = buildCatalog({ menuSections: [...menuSections, ...customSections.map(toMenuSection)], addonSections, customItems, dailyCombos: dailyCombos ?? [], soldOutIds, hiddenIds, priceOverrides, nameOverrides, today: comboDate, keepEmptySections: true });
     // "Promoção do dia" fica sempre no topo; as demais seções seguem a ordem que o dono escolheu no painel (mesma do site).
     const promo = built.sections.filter((section) => section.id === "promo-do-dia");
     const regular = built.sections.filter((section) => section.id !== "promo-do-dia");
     return { ...built, sections: [...promo, ...arrangeSections(regular, menuLayout).filter((section) => section.items.length > 0)] };
-  }, [customItems, dailyCombos, soldOutIds, hiddenIds, priceOverrides, nameOverrides, menuLayout, customSections]);
+  }, [customItems, dailyCombos, soldOutIds, hiddenIds, priceOverrides, nameOverrides, menuLayout, customSections, comboDay]);
   const lookup = useMemo(() => {
     const map = new Map<string, { name: string; price: number }>();
     catalog.sections.forEach((section) => section.items.forEach((item) => map.set(item.id, { name: item.name, price: item.price })));
@@ -175,8 +180,12 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
     if (!result.ok) { setError(result.error); return; }
     setError(null);
     setSubmitting(true);
+    // Mudou o que está no formulário (outro cliente, outro item): é outro pedido, com outro código.
+    const content = JSON.stringify(result.payload);
+    if (content !== orderContentRef.current) orderIdRef.current = null;
+    orderContentRef.current = content;
     const orderId = orderIdRef.current ?? (orderIdRef.current = newOrderId());
-    withTimeout(registerOrderWithRetry(result.payload, orderId), 45000)
+    withTimeout(registerOrderWithRetry(result.payload, orderId, true), 45000)
       .then((orderNumber) => {
         orderIdRef.current = null;
         setDone({ orderNumber, total: result.payload.total });

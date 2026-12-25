@@ -143,7 +143,8 @@ export function checkZones(config: ZonesConfig): string | null {
 export function newZoneId(name: string, taken: ReadonlySet<string>, random: () => number = Math.random): string {
   const slug = foldZone(name).replace(/ /g, "-").slice(0, 24).replace(/-+$/, "") || "bairro";
   for (let attempt = 0; attempt < 30; attempt++) {
-    const id = `b-${slug}-${Math.floor(random() * 36 ** 4).toString(36).padStart(4, "0")}`;
+    // Soma a tentativa: com o mesmo sorteio (linha da lista de sempre renomeada) o id continua o mesmo de uma leitura pra outra.
+    const id = `b-${slug}-${((Math.floor(random() * 36 ** 4) + attempt) % 36 ** 4).toString(36).padStart(4, "0")}`;
     if (!taken.has(id)) return id;
   }
   return `b-${slug}-${Date.now().toString(36)}`;

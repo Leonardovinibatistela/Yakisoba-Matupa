@@ -32,6 +32,16 @@ function strikeBell(ctx: AudioContext, destination: AudioNode, startTime: number
   });
 }
 
+// iPhone/iPad só liberam som dentro de um toque: o painel chama isto no primeiro clique, senão o sino de pedido novo sai mudo.
+export function unlockSound(): void {
+  try {
+    if (!sharedAudioContext) sharedAudioContext = new AudioContext();
+    if (sharedAudioContext.state !== "running") sharedAudioContext.resume().catch(() => {});
+  } catch {
+    // sem Web Audio: segue sem som
+  }
+}
+
 // volume vai de 0 (mudo) a 1 (máximo) — controlado pelo controle deslizante
 // do painel admin.
 export function playNewOrderChime(volume: number = 1): void {
@@ -39,7 +49,7 @@ export function playNewOrderChime(volume: number = 1): void {
   try {
     if (!sharedAudioContext) sharedAudioContext = new AudioContext();
     const ctx = sharedAudioContext;
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
     const now = ctx.currentTime;
     // Compressor: "empurra" o volume geral pra cima sem estourar/distorcer
     // quando várias frequências tocam juntas — é o que deixa o sino soar

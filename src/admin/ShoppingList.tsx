@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isPurchasePriceUnusual, type Ingredient } from "./ingredients";
-import { SAVE_FAILED, UNIT_LABELS, escapeHtml, formatMoney, formatNumber, formatUnitCost, parseNumber, toDraft, withTimeout } from "./stockFormat";
+import { SAVE_FAILED, UNIT_LABELS, escapeHtml, formatMoney, formatNumber, formatUnitCost, parseNumber, parseReais, toDraft, withTimeout } from "./stockFormat";
 
 type Reason = "esgotado" | "abaixo";
 type Item = { ingredient: Ingredient; reason: Reason; suggested: number | null };
@@ -64,7 +64,7 @@ export default function ShoppingList({ ingredients, onRegisterPurchase }: { ingr
   const handleRegister = (item: Item) => {
     const { ingredient } = item;
     const quantity = qtyOf(item);
-    const totalCost = parseNumber(drafts[ingredient.id]?.total ?? "");
+    const totalCost = parseReais(drafts[ingredient.id]?.total ?? "");
     if (!(quantity > 0) || !(totalCost > 0)) { window.alert("Preenche quanto veio (quantidade) e quanto pagou no total pra registrar a compra."); return; }
     const unitCost = totalCost / quantity;
     if (isPurchasePriceUnusual(unitCost, ingredient.avgCost) && !window.confirm(`Esse valor (${formatUnitCost(unitCost)} por ${unitOf(ingredient)}) tá bem diferente do custo médio atual (${formatUnitCost(ingredient.avgCost)}). Confirma mesmo assim?`)) return;

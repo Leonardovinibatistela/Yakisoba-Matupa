@@ -53,7 +53,11 @@ const timestampOf = (value: unknown): Date | null => {
 };
 
 // Excel em português usa ; entre colunas e vírgula nos decimais.
-const csvCell = (value: string): string => (/[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+const csvCell = (value: string): string => {
+  // Nome/observação vêm do cliente: o Excel executaria como fórmula o que começa com = + - @. "-" sozinho e número negativo ficam como estão.
+  const safe = /^[=+\-@\t\r]/.test(value) && value !== "-" && !/^-\d+([.,]\d+)?$/.test(value) ? `'${value}` : value;
+  return /[;"\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
 const money = (value: unknown): string => (typeof value === "number" && Number.isFinite(value) ? value.toFixed(2).replace(".", ",") : "");
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
@@ -69,7 +73,7 @@ export function ordersToCsv(orders: BackupDoc[]): string {
     .map(({ order, date }) => {
       const data = order.data;
       const items = Array.isArray(data.items)
-        ? (data.items as Record<string, unknown>[]).map((item) => `${typeof item.quantity === "number" ? item.quantity : 1}x ${text(item.name)}`).join(" | ")
+        ? (data.items as Record<string, unknown>[]).filter((item) => item && typeof item === "object").map((item) => `${typeof item.quantity === "number" ? item.quantity : 1}x ${text(item.name)}`).join(" | ")
         : "";
       return [
         typeof data.orderNumber === "number" ? String(data.orderNumber) : "",

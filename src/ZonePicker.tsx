@@ -64,7 +64,8 @@ export default function ZonePicker({ zones, pick, text, onText, onPick, dark, in
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); move(event.key === "ArrowDown" ? 1 : -1); }
-    else if (event.key === "Enter" && open && options[activeIndex]) { event.preventDefault(); choose(options[activeIndex]); }
+    // OK do teclado sem ter digitado nada só fecha o teclado: não escolhe o primeiro da lista (nem a taxa dele) sozinho.
+    else if (event.key === "Enter" && open && options[activeIndex] && (text.trim() !== "" || active !== null)) { event.preventDefault(); choose(options[activeIndex]); }
     else if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); }
   };
 

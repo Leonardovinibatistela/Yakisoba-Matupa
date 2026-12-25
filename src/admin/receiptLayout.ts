@@ -5,6 +5,7 @@
 import type { OrderRecord } from "./adminData";
 import { ESTIMATED_MINUTES } from "../estimatedTime";
 import { isCheckoutExtraId } from "../checkoutExtras";
+import { groupOrderItems, isSubLine } from "../orderLines";
 
 /** Colunas de texto numa impressora térmica de 58mm, fonte padrão (letra maior ocupa mais colunas por caractere). */
 export const LINE_WIDTH = 32;
@@ -100,7 +101,8 @@ export function parseOrderNotes(notes: string): { madeBy: string | null; cutlery
   const rest: string[] = [];
   notes.split(" | ").map((part) => part.trim()).filter(Boolean).forEach((part) => {
     const manual = /^PEDIDO MANUAL \((.+)\)$/i.exec(part);
-    const talher = /^Talher:\s*(.+)$/i.exec(part);
+    // Só os textos que o próprio sistema grava: "Talher: colocar 3 a mais", escrito pelo cliente, continua sendo observação.
+    const talher = /^Talher:\s*((?:Hashi|Garfo|N[ãa]o preciso|Sem talher)(?:\s*\(.*\))?)$/i.exec(part);
     if (manual) madeBy = manual[1];
     else if (talher) cutlery = talher[1];
     else if (/^ADAPTADOR DE HASHI:\s*SIM$/i.test(part)) adapter = true;
@@ -174,9 +176,9 @@ export function buildReceiptLines(order: OrderRecord, styleOptions: Partial<Rece
 
   // Itens.
   lines.push(...leftRight("QTD  PRODUTOS", "VALOR", { bold: true }, width));
-  order.items.forEach((item) => {
+  groupOrderItems(order.items).forEach((item) => {
     const label = `${item.quantity}X ${item.name}`;
-    if (item.parentId || isCheckoutExtraId(item.id)) lines.push(...leftRight(`  + ${label}`, isCheckoutExtraId(item.id) && item.lineTotal === 0 ? "GRATIS" : money(item.lineTotal), {}, width));
+    if (isSubLine(item)) lines.push(...leftRight(`  + ${label}`, isCheckoutExtraId(item.id) && item.lineTotal === 0 ? "GRATIS" : money(item.lineTotal), {}, width));
     else lines.push(...productRows(label, money(item.lineTotal), style));
   });
   lines.push(divider(width));

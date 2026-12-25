@@ -1,6 +1,7 @@
 import { isCheckoutExtraId } from "../checkoutExtras";
 import { collection, deleteDoc, doc, getDocs, getDocsFromServer, onSnapshot, query, QuerySnapshot, Timestamp, where } from "firebase/firestore";
 import { db } from "../firebase";
+import { sanitizeOrderItems } from "./orderItems";
 import type { OrderLineItem } from "../orders";
 
 export type OrderRecord = {
@@ -60,7 +61,7 @@ function mapSnapshotToOrders(snapshot: QuerySnapshot): OrderRecord[] {
   return snapshot.docs.map((docSnap) => {
     const data = docSnap.data();
     const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date();
-    return { id: docSnap.id, orderNumber: data.orderNumber ?? 0, customerName: data.customerName ?? "", customerPhone: data.customerPhone ?? "", items: data.items ?? [], total: data.total ?? 0, deliveryFee: typeof data.deliveryFee === "number" ? data.deliveryFee : 0, notes: data.notes ?? "", createdAt, paymentMethod: data.paymentMethod ?? "", cutlery: data.cutlery ?? "", kitchenReadyAt: data.kitchenReadyAt instanceof Timestamp ? data.kitchenReadyAt.toDate() : null, deliveryType: data.deliveryType ?? "", location: data.location ?? "", stockDeducted: data.stockDeducted ?? false, ingredientCost: data.ingredientCost ?? 0, missingRecipeItemIds: data.missingRecipeItemIds ?? [], incompleteCostItemIds: data.incompleteCostItemIds ?? [], deductedIngredients: data.deductedIngredients ?? [] };
+    return { id: docSnap.id, orderNumber: data.orderNumber ?? 0, customerName: data.customerName ?? "", customerPhone: data.customerPhone ?? "", items: sanitizeOrderItems(data.items), total: data.total ?? 0, deliveryFee: typeof data.deliveryFee === "number" ? data.deliveryFee : 0, notes: data.notes ?? "", createdAt, paymentMethod: data.paymentMethod ?? "", cutlery: data.cutlery ?? "", kitchenReadyAt: data.kitchenReadyAt instanceof Timestamp ? data.kitchenReadyAt.toDate() : null, deliveryType: data.deliveryType ?? "", location: data.location ?? "", stockDeducted: data.stockDeducted ?? false, ingredientCost: data.ingredientCost ?? 0, missingRecipeItemIds: data.missingRecipeItemIds ?? [], incompleteCostItemIds: data.incompleteCostItemIds ?? [], deductedIngredients: data.deductedIngredients ?? [] };
   });
 }
 
@@ -96,7 +97,15 @@ export async function fetchRecentOrders(): Promise<OrderRecord[]> {
 export function subscribeToRecentOrders(onUpdate: (orders: OrderRecord[]) => void, onError: (error: unknown) => void): () => void {
   const queryStart = recentOrdersStart(new Date());
   const ordersQuery = query(collection(db, "orders"), where("createdAt", ">=", Timestamp.fromDate(queryStart)));
-  return onSnapshot(ordersQuery, (snapshot) => onUpdate(mapSnapshotToOrders(snapshot)), onError);
+  // Internet ruim: o Firebase entrega primeiro uma lista vazia do aparelho. Se ela valesse, o mês inteiro pareceria pedido novo
+  // (sino, baixa de estoque e impressão de tudo). Nada é entregue antes da primeira resposta do servidor.
+  let synced = false;
+  return onSnapshot(ordersQuery, { includeMetadataChanges: true }, (snapshot) => {
+    if (!synced && snapshot.metadata.fromCache) return;
+    if (synced && snapshot.docChanges().length === 0) return;
+    synced = true;
+    onUpdate(mapSnapshotToOrders(snapshot));
+  }, onError);
 }
 
 export function sumRevenue(orders: OrderRecord[]) {

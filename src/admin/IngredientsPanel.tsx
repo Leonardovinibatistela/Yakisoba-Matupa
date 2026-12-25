@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { isPurchasePriceUnusual, type Ingredient, type IngredientPurchase, type IngredientUnit } from "./ingredients";
 import type { Recipes } from "./recipes";
 import EditableCell from "./EditableCell";
-import { SAVE_FAILED, UNIT_LABELS, escapeHtml, formatMoney, formatNumber, formatUnitCost, normalize, parseNumber, toDraft, withTimeout } from "./stockFormat";
+import { SAVE_FAILED, UNIT_LABELS, escapeHtml, formatMoney, formatNumber, formatUnitCost, normalize, parseNumber, parseReais, toDraft, withTimeout } from "./stockFormat";
 
 const UNIT_OPTIONS: { value: IngredientUnit; label: string }[] = [
   { value: "kg", label: "kg (quilo)" },
@@ -23,8 +23,8 @@ function statusOf(ingredient: Ingredient): Status | null {
 
 function PurchaseHistoryRow({ purchase, unit, onEdit, onDelete }: { purchase: IngredientPurchase; unit: IngredientUnit; onEdit: (newQuantity: number, newTotalCost: number) => Promise<void>; onDelete: () => Promise<void> }) {
   const [editing, setEditing] = useState(false);
-  const [quantityDraft, setQuantityDraft] = useState(String(purchase.quantity));
-  const [totalCostDraft, setTotalCostDraft] = useState(String(purchase.totalCost));
+  const [quantityDraft, setQuantityDraft] = useState(toDraft(purchase.quantity));
+  const [totalCostDraft, setTotalCostDraft] = useState(toDraft(purchase.totalCost));
   const [saving, setSaving] = useState(false);
   const inputClass = "w-24 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 outline-none focus:border-sky-500";
 
@@ -33,7 +33,7 @@ function PurchaseHistoryRow({ purchase, unit, onEdit, onDelete }: { purchase: In
       <div className="flex flex-wrap items-center gap-2 py-1.5">
         <input type="text" inputMode="decimal" value={quantityDraft} onChange={(event) => setQuantityDraft(event.target.value)} className={inputClass} />
         <input type="text" inputMode="decimal" value={totalCostDraft} onChange={(event) => setTotalCostDraft(event.target.value)} className={inputClass} />
-        <button type="button" disabled={saving} onClick={() => { const q = parseNumber(quantityDraft); const c = parseNumber(totalCostDraft); if (!q || q <= 0 || !c || c <= 0) return; setSaving(true); onEdit(q, c).then(() => setEditing(false)).finally(() => setSaving(false)); }} className="rounded bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-sky-700 disabled:opacity-50">{saving ? "…" : "Salvar"}</button>
+        <button type="button" disabled={saving} onClick={() => { const q = parseNumber(quantityDraft); const c = parseReais(totalCostDraft); if (!q || q <= 0 || !c || c <= 0) return; setSaving(true); onEdit(q, c).then(() => setEditing(false)).finally(() => setSaving(false)); }} className="rounded bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-sky-700 disabled:opacity-50">{saving ? "…" : "Salvar"}</button>
         <button type="button" onClick={() => setEditing(false)} className="text-[11px] font-bold text-slate-500 hover:text-slate-800">Cancelar</button>
       </div>
     );
@@ -190,7 +190,7 @@ export default function IngredientsPanel({ ingredients, ingredientPurchases, rec
   const handleSavePurchase = (ingredient: Ingredient) => {
     const draft = purchaseDrafts[ingredient.id] ?? { quantity: "", totalCost: "" };
     const quantity = parseNumber(draft.quantity);
-    const totalCost = parseNumber(draft.totalCost);
+    const totalCost = parseReais(draft.totalCost);
     if (!quantity || quantity <= 0 || !totalCost || totalCost <= 0) return;
     const unitCost = totalCost / quantity;
     if (isPurchasePriceUnusual(unitCost, ingredient.avgCost)) {
@@ -232,7 +232,7 @@ export default function IngredientsPanel({ ingredients, ingredientPurchases, rec
   const renderPurchasePanel = (ingredient: Ingredient, history: IngredientPurchase[]) => {
     const draft = purchaseDrafts[ingredient.id] ?? { quantity: "", totalCost: "" };
     const draftQuantity = parseNumber(draft.quantity);
-    const draftTotal = parseNumber(draft.totalCost);
+    const draftTotal = parseReais(draft.totalCost);
     const inputClass = "mt-1 w-full min-h-[44px] rounded border border-slate-300 bg-white px-2 py-1.5 text-[16px] text-slate-900 outline-none focus:border-sky-500 md:min-h-0 md:w-28 md:text-[13px]";
     return (
       <>

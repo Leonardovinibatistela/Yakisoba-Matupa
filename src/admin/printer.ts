@@ -108,7 +108,7 @@ export async function connectPrinter(): Promise<PrinterConnection> {
         return {
           kind: "ble",
           name: device.name,
-          output: { write: (bytes) => sendBytes(writable, bytes) },
+          output: { write: oneAtATime((bytes) => sendBytes(writable, bytes)) },
           onDisconnect: (listener) => device.addEventListener("gattserverdisconnected", listener),
         };
       }
@@ -117,6 +117,16 @@ export async function connectPrinter(): Promise<PrinterConnection> {
     }
   }
   throw new Error("Conectou no Bluetooth, mas não achei como enviar dados de impressão pra esse modelo. Pode ser um protocolo diferente do esperado.");
+}
+
+/** Fila por impressora: duas impressões juntas se misturam nos pedaços, sai lixo no papel e o segundo pedido não sai. */
+export function oneAtATime(write: (bytes: Uint8Array) => Promise<void>): (bytes: Uint8Array) => Promise<void> {
+  let queue: Promise<unknown> = Promise.resolve();
+  return (bytes) => {
+    const job = queue.then(() => write(bytes));
+    queue = job.catch(() => undefined);
+    return job;
+  };
 }
 
 /** Manda os bytes pra impressora em pedaços pequenos (Bluetooth não aceita tudo de uma vez). */
@@ -196,12 +206,12 @@ export async function openUsbPrinter(device: UsbDevice): Promise<PrinterConnecti
     kind: "usb",
     name: device.productName || "USB",
     output: {
-      write: async (bytes) => {
+      write: oneAtATime(async (bytes) => {
         for (let i = 0; i < bytes.length; i += USB_CHUNK_SIZE) {
           const result = await device.transferOut(port.endpointNumber, bytes.slice(i, i + USB_CHUNK_SIZE));
           if (result.status !== "ok") throw new Error(`A impressora USB recusou os dados (${result.status}). Confira se está ligada e com papel.`);
         }
-      },
+      }),
     },
     onDisconnect: (listener) => navigator.usb?.addEventListener("disconnect", (event) => { if (event.device === device) listener(); }),
   };

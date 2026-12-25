@@ -51,8 +51,14 @@ export function subscribeNextOrderNumber(onUpdate: (nextNumber: number) => void,
 /** Código do pedido, sorteado no aparelho do cliente (mesmo formato do Firestore). Fica fixo durante as tentativas de registrar. */
 export const newOrderId = (): string => doc(ordersCollectionRef).id;
 
-export async function registerOrder(payload: OrderPayload, orderId?: string): Promise<number> {
+export async function registerOrder(payload: OrderPayload, orderId?: string, keepSaved = false): Promise<number> {
   const orderNumber = await runTransaction(db, async (transaction) => {
+    // keepSaved é só do painel (cliente não pode ler pedidos): se a tentativa anterior já tinha gravado, devolve o número dela
+    // em vez de gravar por cima (o que trocaria o número já impresso e apagaria a baixa de estoque e o "pronto").
+    if (keepSaved && orderId) {
+      const saved = await transaction.get(doc(ordersCollectionRef, orderId));
+      if (saved.exists()) return saved.data().orderNumber as number;
+    }
     const counterSnap = await transaction.get(countersRef);
     const data = counterSnap.exists() ? counterSnap.data() : null;
     const next = computeNextOrderNumber(data?.current as number | undefined);
@@ -74,4 +80,4 @@ export async function registerOrder(payload: OrderPayload, orderId?: string): Pr
  * erro, e quem chama TEM que avisar o cliente (antes isso era engolido em
  * silêncio e o pedido só existia no WhatsApp, sem aparecer no painel).
  */
-export const registerOrderWithRetry = (payload: OrderPayload, orderId: string): Promise<number> => retry(() => registerOrder(payload, orderId), [1500, 4000]);
+export const registerOrderWithRetry = (payload: OrderPayload, orderId: string, keepSaved = false): Promise<number> => retry(() => registerOrder(payload, orderId, keepSaved), [1500, 4000]);

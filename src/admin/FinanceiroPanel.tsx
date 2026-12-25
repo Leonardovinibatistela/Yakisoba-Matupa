@@ -7,7 +7,7 @@ import type { PaymentFeeRates } from "./paymentFees";
 import type { OrderCostRates } from "./orderCosts";
 import EditableCell from "./EditableCell";
 import { analyzeDishes, breakEven, deliverySplit, ingredientsWithoutCost, paymentBreakdown, simulatePrice, soldByItem, suggestPrice, summarizeOrders, type BreakEven, type CatalogItem, type DishRow, type DishWithoutRecipe, type PeriodSummary } from "./financeiroMath";
-import { SAVE_FAILED, parseNumber, toDraft, withTimeout } from "./stockFormat";
+import { SAVE_FAILED, parseNumber, parseReais, toDraft, withTimeout } from "./stockFormat";
 import DayBreakdownCard, { type DayPicker } from "./FinanceiroDay";
 
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -375,7 +375,7 @@ function OrderCostsEditor({ rates, monthOrders, monthDeliveries, avgDeliveryFee,
   const [drafts, setDrafts] = useState({ packaging: toDraft(rates.packaging), courier: toDraft(rates.courier) });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const parseMoney = (raw: string) => (raw.trim() === "" ? 0 : parseNumber(raw));
+  const parseMoney = (raw: string) => (raw.trim() === "" ? 0 : parseReais(raw));
   const packaging = parseMoney(drafts.packaging);
   const courier = parseMoney(drafts.courier);
   const invalid = [packaging, courier].some((value) => Number.isNaN(value) || value < 0 || value > 1000);
@@ -445,7 +445,7 @@ export default function FinanceiroPanel({ todayOrders, weekOrders, monthOrders, 
 
   const handleAddExpense = () => {
     const name = newExpenseName.trim();
-    const amount = parseNumber(newExpenseAmount);
+    const amount = parseReais(newExpenseAmount);
     if (!name || addingExpense) return;
     if (!(amount > 0)) { setAddExpenseError("Digita o valor mensal (maior que zero)."); return; }
     if (fixedExpenses.some((expense) => compareText(expense.name.trim(), name) === 0)) { setAddExpenseError(`Já existe uma despesa chamada "${name}". Clica no valor dela na tabela pra mudar.`); return; }
@@ -462,7 +462,7 @@ export default function FinanceiroPanel({ todayOrders, weekOrders, monthOrders, 
     try { await withTimeout(onUpdateFixedExpense(expense.id, name, expense.amount)); showToast(`Nome salvo: ${name}`); return null; } catch { return SAVE_FAILED; }
   };
   const saveExpenseAmount = async (expense: FixedExpense, raw: string): Promise<string | null> => {
-    const amount = parseNumber(raw);
+    const amount = parseReais(raw);
     if (!(amount > 0)) return "Digita um valor maior que zero.";
     try { await withTimeout(onUpdateFixedExpense(expense.id, expense.name, amount)); showToast(`${expense.name}: ${money(amount)} por mês`); return null; } catch { return SAVE_FAILED; }
   };

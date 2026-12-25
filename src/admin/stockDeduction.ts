@@ -2,6 +2,7 @@ import type { OrderLineItem } from "../orders";
 import type { Recipes } from "./recipes";
 import { resolveRecipeItemId } from "./recipeIds";
 import { isCheckoutExtraId } from "../checkoutExtras";
+import { isLineQuantity } from "./orderItems";
 import { collection, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase";
 
@@ -15,6 +16,8 @@ export function computeIngredientUsage(items: OrderLineItem[], recipes: Recipes)
   const consumptions: ItemConsumption[] = [];
   const missingItemIds: string[] = [];
   items.forEach((item) => {
+    // O pedido vem de fora (o site grava sem login): linha estragada não pode virar estoque NaN nem gigante.
+    if (!item || typeof item.id !== "string" || !isLineQuantity(item.quantity)) return;
     const recipeItemId = resolveRecipeItemId(item.id);
     if (isCheckoutExtraId(recipeItemId)) return; // adicional do fechamento (hashi, tarê...): sem ficha técnica de propósito, não deixa o custo "parcial"
     const recipe = recipes[recipeItemId];
@@ -67,7 +70,7 @@ export async function deductStockForOrder(orderId: string): Promise<void> {
       const snap = ingredientSnaps[index];
       const quantityUsed = usage[ingredientId];
       const data = snap.exists() ? snap.data() : null;
-      const avgCost = (data?.avgCost as number) ?? 0;
+      const avgCost = Number.isFinite(data?.avgCost) ? (data!.avgCost as number) : 0;
       // Ingrediente nunca comprado (avgCost 0) ou apagado depois de entrar
       // na ficha técnica (doc não existe mais): a contribuição dele conta
       // como 0 no custo, mas o item fica sinalizado como incompleto — NUNCA
@@ -75,7 +78,7 @@ export async function deductStockForOrder(orderId: string): Promise<void> {
       if (!snap.exists() || avgCost <= 0) incompleteCostIngredientIds.add(ingredientId);
       totalCost += quantityUsed * avgCost;
       if (snap.exists()) {
-        const currentStock = (data!.stock as number) ?? 0;
+        const currentStock = Number.isFinite(data!.stock) ? (data!.stock as number) : 0;
         transaction.update(ingredientRefs[index], { stock: currentStock - quantityUsed });
         deductedIngredients.push({ ingredientId, quantity: quantityUsed });
         movementItems.push({ ingredientId, ingredientName: (data!.name as string) ?? ingredientId, quantity: quantityUsed, unit: (data!.unit as string) ?? "" });
@@ -122,7 +125,7 @@ export async function restoreStockForOrder(orderId: string): Promise<void> {
       // linha do extrato ainda registra que a devolução foi tentada.
       movementItems.push({ ingredientId: entry.ingredientId, ingredientName: exists ? ((data!.name as string) ?? entry.ingredientId) : `${entry.ingredientId} (removido)`, quantity: entry.quantity, unit: exists ? ((data!.unit as string) ?? "") : "" });
       if (exists) {
-        const currentStock = (data!.stock as number) ?? 0;
+        const currentStock = Number.isFinite(data!.stock) ? (data!.stock as number) : 0;
         transaction.update(ingredientRefs[index], { stock: currentStock + entry.quantity });
       }
     });

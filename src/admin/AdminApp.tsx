@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth } from "../firebase";
 import { bestSellers, deleteOrder, endOfDay, endOfMonth, fetchOrdersBetween, ordersInRange, recentOrdersStart, revenueByWeekday, startOfDay, startOfMonth, startOfWeek, subscribeToRecentOrders, sumRevenue, type OrderRecord } from "./adminData";
+import { findDuplicateSuspects } from "./duplicateOrders";
+import { groupOrderItems, isSubLine } from "../orderLines";
 import { uploadImageToCloudinary } from "../cloudinary";
 import { addonSections, menuSections } from "../menuData";
 import { setItemSoldOut, subscribeSoldOutItems } from "../soldOut";
@@ -31,11 +33,11 @@ import type { ZonesConfig } from "../deliveryZones";
 import CheckoutExtrasPanel from "./CheckoutExtrasPanel";
 import { saveCheckoutExtras, subscribeCheckoutExtras } from "../checkoutExtrasStore";
 import { CHECKOUT_EXTRAS_FOR_EVERYONE, type CheckoutExtra } from "../checkoutExtras";
-import type { ManualOpenInfo } from "../manualOpenRule";
+import { BUSINESS_DAY_END_HOUR, type ManualOpenInfo } from "../manualOpenRule";
 import { describeSite, planCancelSkip, planSitePress, planSkipToday, type SiteWrites } from "../siteControl";
 import { addDailyCombo, DEFAULT_DAILY_COMBOS, formatDaysLabel, removeDailyCombo, subscribeDailyCombos, updateDailyCombo, WEEKDAYS, type DailyCombo } from "../dailyCombos";
 import { connectPrinter, connectUsbPrinter, printOrder as printOrderReceipt, reconnectUsbPrinter, watchUsbPrinterAvailable, type PrinterConnection } from "./printer";
-import { playNewOrderChime } from "./notificationSound";
+import { playNewOrderChime, unlockSound } from "./notificationSound";
 import { subscribeIngredients, subscribeIngredientPurchases, addIngredient, registerPurchase, adjustStock, setMinStock, setIngredientReferenceCost, setIngredientCategory, renameIngredient, deleteIngredient, editPurchase, deletePurchase, type Ingredient, type IngredientPurchase } from "./ingredients";
 import { subscribeRecipes, setRecipe, type Recipes } from "./recipes";
 import { subscribeFixedExpenses, subscribeFixedExpenseHistory, addFixedExpense, updateFixedExpense, deleteFixedExpense, type FixedExpense, type FixedExpenseHistoryEntry } from "./fixedExpenses";
@@ -120,28 +122,6 @@ const ADMIN_TABS: { id: AdminTab; label: string }[] = [
   { id: "importar", label: "Importar" },
 ];
 
-// Assinatura do pedido (itens + total) — dois pedidos com a mesma assinatura,
-// do MESMO telefone, feitos poucos minutos um do outro, provavelmente são o
-// mesmo cliente tentando de novo (ex.: internet fraca). Clientes diferentes
-// pedindo a mesma coisa por coincidência não contam como duplicado.
-const orderSignature = (order: OrderRecord) => order.items.map((item) => `${item.id}:${item.quantity}`).sort().join("|") + `#${order.total}`;
-const normalizePhone = (phone: string) => phone.replace(/\D/g, "");
-const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
-function findDuplicateSuspects(orders: OrderRecord[]): Set<string> {
-  const suspects = new Set<string>();
-  for (let i = 0; i < orders.length; i++) {
-    for (let j = i + 1; j < orders.length; j++) {
-      const a = orders[i];
-      const b = orders[j];
-      const samePerson = normalizePhone(a.customerPhone) === normalizePhone(b.customerPhone);
-      if (samePerson && orderSignature(a) === orderSignature(b) && Math.abs(a.createdAt.getTime() - b.createdAt.getTime()) <= DUPLICATE_WINDOW_MS) {
-        suspects.add(a.id);
-        suspects.add(b.id);
-      }
-    }
-  }
-  return suspects;
-}
 const toDateInputValue = (date: Date) => {
   const d = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return d.toISOString().slice(0, 10);
@@ -241,6 +221,11 @@ function Dashboard({ user }: { user: User }) {
     setDeletingOrderId(order.id);
     restoreStockForOrder(order.id)
       .then(() => deleteOrder(order.id))
+      .then(() => {
+        const without = (list: OrderRecord[] | null) => list && list.filter((entry) => entry.id !== order.id);
+        setPickedDayOrders(without);
+        setPickedMonthOrders(without);
+      })
       .catch(() => setSaveError(`Não foi possível apagar o Pedido #${order.orderNumber} (falha ao devolver o estoque). Tenta de novo.`))
       .finally(() => setDeletingOrderId(null));
   };
@@ -405,6 +390,22 @@ function Dashboard({ user }: { user: User }) {
     };
   }, []);
 
+  // iPhone/iPad só libera o som depois de um toque: o primeiro clique no painel já destrava o sino de pedido novo.
+  useEffect(() => {
+    document.addEventListener("click", unlockSound, true);
+    return () => document.removeEventListener("click", unlockSound, true);
+  }, []);
+
+  // Painel aberto de um dia pro outro: às 2h a data da lista avança sozinha, se ninguém tinha escolhido outra.
+  const businessDay = toDateInputValue(new Date(Date.now() - BUSINESS_DAY_END_HOUR * 3600_000));
+  const businessDayRef = useRef(businessDay);
+  useEffect(() => {
+    const previous = businessDayRef.current;
+    if (previous === businessDay) return;
+    businessDayRef.current = businessDay;
+    setPickedDate((current) => (current === previous ? businessDay : current));
+  }, [businessDay]);
+
   const [manualCloseInfo, setManualCloseInfo] = useState<ManualCloseInfo>({ closed: false, closedAt: null });
   useEffect(() => subscribeManualClose(setManualCloseInfo), []);
   // Ordem do cardápio (ver menuLayout.ts): o dono sobe/desce itens, move item pra outra seção e sobe/desce seções.
@@ -555,7 +556,7 @@ function Dashboard({ user }: { user: User }) {
     const trimmedName = nameDraft.trim();
     if (!trimmedName) { setSaveError("Digite um nome válido."); return; }
     const parsedPrice = Number(priceDraft.replace(",", "."));
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) { setSaveError("Digite um preço válido."); return; }
+    if (!priceDraft.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0) { setSaveError("Digite um preço válido."); return; }
     setSavingItemId(itemId);
     try {
       if (photoDraftFile) {
@@ -661,7 +662,7 @@ function Dashboard({ user }: { user: User }) {
     const name = newItemName.trim();
     const price = Number(newItemPrice.replace(",", "."));
     if (!name) { window.alert("Digite o nome do item."); return; }
-    if (!Number.isFinite(price) || price < 0) { window.alert("Digite um preço válido."); return; }
+    if (!newItemPrice.trim() || !Number.isFinite(price) || price < 0) { window.alert("Digite um preço válido."); return; }
     // A seção escolhida pode ter sido excluída em outro aparelho: nesse caso o item vai pra primeira seção (nunca fica sem seção, invisível).
     const sectionId = [...menuSections, ...customSections].some((section) => section.id === newItemSectionId) ? newItemSectionId : menuSections[0].id;
     setAddingItem(true);
@@ -694,7 +695,7 @@ function Dashboard({ user }: { user: User }) {
   const startEditComboPrice = (combo: DailyCombo) => { setEditingComboId(combo.id); setComboPriceDraft(combo.price.toFixed(2).replace(".", ",")); };
   const handleSaveComboPrice = (comboId: string) => {
     const parsed = Number(comboPriceDraft.replace(",", "."));
-    if (!Number.isFinite(parsed) || parsed < 0) { window.alert("Digite um preço válido."); return; }
+    if (!comboPriceDraft.trim() || !Number.isFinite(parsed) || parsed < 0) { window.alert("Digite um preço válido."); return; }
     setSavingComboId(comboId);
     updateDailyCombo(comboId, { price: parsed }).then(() => setEditingComboId(null)).catch(() => window.alert("Não foi possível salvar o preço. Tenta de novo.")).finally(() => setSavingComboId(null));
   };
@@ -746,7 +747,7 @@ function Dashboard({ user }: { user: User }) {
     const name = newComboName.trim();
     const price = Number(newComboPrice.replace(",", "."));
     if (!name) { window.alert("Digite o nome do combo."); return; }
-    if (!Number.isFinite(price) || price < 0) { window.alert("Digite um preço válido."); return; }
+    if (!newComboPrice.trim() || !Number.isFinite(price) || price < 0) { window.alert("Digite um preço válido."); return; }
     if (newComboDays.length === 0) { window.alert("Escolhe pelo menos um dia da semana pro combo aparecer."); return; }
     setAddingCombo(true);
     const create = (image?: string) =>
@@ -838,7 +839,7 @@ function Dashboard({ user }: { user: User }) {
         setPickedMonthOrders(monthOrders);
         setPickedDayOrders(monthOrders.filter((order) => order.createdAt >= dayStart && order.createdAt < dayEnd));
       })
-      .catch(() => { if (!cancelled) setError("Não foi possível buscar essa data."); })
+      .catch(() => { if (!cancelled) setSaveError("Não foi possível buscar essa data."); })
       .finally(() => { if (!cancelled) setPickedLoading(false); });
     return () => { cancelled = true; };
   }, [pickedDate, orders]);
@@ -1169,9 +1170,9 @@ function Dashboard({ user }: { user: User }) {
               <div ref={orderListRef} className={isOrderListFullscreen ? "mt-5 bg-[#100d0c] p-6" : "mt-5"}>
                 <div className="flex items-center justify-between gap-3">
                   <p className={`font-bold uppercase tracking-[.14em] text-white/45 ${isOrderListFullscreen ? "text-sm" : "text-[10px]"}`}>Pedidos desse dia ({pickedDayOrders.length})</p>
-                  <button type="button" onClick={toggleOrderListFullscreen} className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-[10px] font-bold text-white/70 transition hover:border-white/35 hover:text-white">
+                  {document.fullscreenEnabled && <button type="button" onClick={toggleOrderListFullscreen} className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-[10px] font-bold text-white/70 transition hover:border-white/35 hover:text-white">
                     {isOrderListFullscreen ? "✕ Sair da tela cheia" : "⛶ Tela cheia"}
-                  </button>
+                  </button>}
                 </div>
                 <div className={`mt-2 space-y-2 overflow-y-auto rounded-xl border border-white/10 bg-white/[0.03] p-3 ${isOrderListFullscreen ? "max-h-[calc(100vh-110px)]" : "max-h-96"}`}>
                   {[...pickedDayOrders]
@@ -1208,9 +1209,9 @@ function Dashboard({ user }: { user: User }) {
                           {order.paymentMethod && <p className={`mt-1 font-semibold text-white/60 ${isOrderListFullscreen ? "text-sm" : "text-xs"}`}>💳 Pagamento: {PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}</p>}
                           {order.notes.trim() && <p className={`mt-1 font-bold text-[#ff875c] ${isOrderListFullscreen ? "text-sm" : "text-xs"}`}>📝 Observação: {order.notes.trim()}</p>}
                           <div className="mt-2 space-y-1">
-                            {order.items.map((item) => (
+                            {groupOrderItems(order.items).map((item) => (
                               <div key={item.id} className={`flex items-center justify-between text-white/65 ${isOrderListFullscreen ? "text-sm" : "text-xs"}`}>
-                                <span>{item.quantity}x {item.name}</span>
+                                <span className={isSubLine(item) ? "pl-4" : ""}>{isSubLine(item) ? "+ " : ""}{item.quantity}x {item.name}</span>
                                 <span>{formatTotal(item.lineTotal)}</span>
                               </div>
                             ))}
