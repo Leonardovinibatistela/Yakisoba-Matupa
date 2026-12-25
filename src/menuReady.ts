@@ -4,7 +4,7 @@ import { db } from "./firebase";
 // Os documentos que mudam o que o cliente vê de preço e de item à venda. Enquanto o SERVIDOR não responder todos, o site não
 // mostra o cardápio nem aceita pedido: sem eles a tela cairia nos preços de fábrica (menuData.ts), que ficam velhos. Foi assim
 // que clientes viram e pediram com valor antigo (24/12/2026): o banco demorava, ou o navegador não conseguia falar com ele.
-const NEEDED = ["priceOverrides", "hiddenItems", "soldOut", "deliveryFee"] as const;
+const NEEDED = ["priceOverrides", "hiddenItems", "soldOut"] as const;
 
 export type MenuStatus = "carregando" | "pronto" | "falhou";
 

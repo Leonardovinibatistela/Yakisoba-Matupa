@@ -75,6 +75,24 @@ export function saveDraft(storage: FlagStorage | null, draft: object): void {
   try { storage?.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* sem armazenamento: recarrega sem guardar */ }
 }
 
+/** Pedido enviado: o que estava guardado não pode voltar pro carrinho. */
+export function clearDraft(storage: FlagStorage | null): void {
+  try { storage?.removeItem(DRAFT_KEY); } catch { /* sem armazenamento não há o que apagar */ }
+}
+
+/** O site responde de verdade? Sinal sem internet trocaria o site pela tela de erro do navegador ao recarregar. */
+export async function siteResponds(timeoutMs = 5000): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return (await fetch(`version.txt?v=${Date.now()}`, { cache: "no-store", signal: controller.signal })).ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Devolve o pedido guardado (uma vez só). */
 export function takeDraft<T>(storage: FlagStorage | null): Partial<T> | null {
   try {

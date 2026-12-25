@@ -1,7 +1,7 @@
 // Cardápio só com preço confirmado pelo servidor + conferência de versão. Rodar: node scripts/sitePreco.test.mjs
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { freshSiteEnabled, saveDraft, takeDraft, watchLongAbsence, watchNewVersion, FRESH_SITE_FOR_EVERYONE } from "../src/freshSite.ts";
+import { clearDraft, freshSiteEnabled, saveDraft, siteResponds, takeDraft, watchLongAbsence, watchNewVersion, FRESH_SITE_FOR_EVERYONE } from "../src/freshSite.ts";
 
 // --- chave do teste
 const caixa = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
@@ -35,21 +35,21 @@ const ligar = () => { globalThis.__ouvintes = []; globalThis.__desligados = 0; c
 const snap = (fromCache) => ({ metadata: { fromCache } });
 
 let t = ligar();
-assert.deepEqual(Object.keys(t.o).sort(), ["deliveryFee", "hiddenItems", "priceOverrides", "soldOut"]);
+assert.deepEqual(Object.keys(t.o).sort(), ["hiddenItems", "priceOverrides", "soldOut"]);
 assert.ok(Object.values(t.o).every((x) => x.opts.includeMetadataChanges));
 for (const x of Object.values(t.o)) x.next(snap(true));
 assert.deepEqual(t.vistos, [], "resposta da memória do aparelho não libera");
-t.o.priceOverrides.next(snap(false)); t.o.hiddenItems.next(snap(false)); t.o.deliveryFee.next(snap(false));
+t.o.priceOverrides.next(snap(false)); t.o.hiddenItems.next(snap(false));
 assert.deepEqual(t.vistos, [], "faltando um, não libera");
 t.o.soldOut.next(snap(false));
 assert.deepEqual(t.vistos, ["pronto"]);
 t.o.soldOut.error(new Error("depois")); t.o.priceOverrides.next(snap(false));
 assert.deepEqual(t.vistos, ["pronto"], "depois de pronto não volta atrás");
-t.desligar(); assert.equal(globalThis.__desligados, 4);
+t.desligar(); assert.equal(globalThis.__desligados, 3);
 
 t = ligar();
 t.o.priceOverrides.error(new Error("permission-denied"));
-t.o.hiddenItems.next(snap(false)); t.o.soldOut.next(snap(false)); t.o.priceOverrides.next(snap(false)); t.o.deliveryFee.next(snap(false));
+t.o.hiddenItems.next(snap(false)); t.o.soldOut.next(snap(false)); t.o.priceOverrides.next(snap(false));
 assert.deepEqual(t.vistos, ["falhou"], "falhou não vira pronto");
 
 // --- depois de pronto: queda e volta da conexão com a loja
@@ -76,6 +76,15 @@ d.setItem("sooba_pedido_salvo", "{quebrado");
 assert.equal(takeDraft(d), null);
 assert.equal(takeDraft(null), null);
 saveDraft(null, {}); saveDraft(quebrada, {});
+
+// --- enviado não volta; só recarrega se o site responder
+saveDraft(d, { customerName: "B" }); clearDraft(d); assert.equal(takeDraft(d), null);
+clearDraft(null); clearDraft({ getItem: () => null, setItem() {}, removeItem: () => { throw new Error("x"); } });
+const responde = async (f) => { globalThis.fetch = f; return siteResponds(20); };
+assert.equal(await responde(async () => ({ ok: true })), true);
+assert.equal(await responde(async () => ({ ok: false })), false);
+assert.equal(await responde(async () => { throw new Error("sem internet"); }), false);
+assert.equal(await responde((_u, o) => new Promise((_r, falha) => o.signal.addEventListener("abort", () => falha(new Error("demorou"))))), false);
 
 // --- aba parada muito tempo
 {
