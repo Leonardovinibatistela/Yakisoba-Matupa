@@ -184,10 +184,14 @@ export default function ManualOrderPanel({ customItems, dailyCombos, soldOutIds,
     const content = JSON.stringify(result.payload);
     if (content !== orderContentRef.current) orderIdRef.current = null;
     orderContentRef.current = content;
+    const reused = orderIdRef.current !== null; // sobrou de um toque que deu "Não salvou"
     const orderId = orderIdRef.current ?? (orderIdRef.current = newOrderId());
-    withTimeout(registerOrderWithRetry(result.payload, orderId, true), 45000)
+    let alreadySaved = false;
+    withTimeout(registerOrderWithRetry(result.payload, orderId, () => { alreadySaved = true; }), 45000)
       .then((orderNumber) => {
         orderIdRef.current = null;
+        // A tentativa que "falhou" tinha gravado: nada novo entrou, e outro cliente pedindo igual ficaria sem pedido.
+        if (reused && alreadySaved) { setError(`Nada novo foi gravado: a tentativa anterior já tinha entrado como Pedido #${orderNumber}. Se for outro cliente, toque em Registrar de novo.`); return; }
         setDone({ orderNumber, total: result.payload.total });
         resetForm();
         // O botão fica lá embaixo e o aviso de sucesso no topo: leva a tela até o aviso.

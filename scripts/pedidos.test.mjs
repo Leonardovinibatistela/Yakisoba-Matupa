@@ -116,10 +116,13 @@ console.log("pedidos ao vivo ok");
     set: (ref, value) => gravados.push(value),
   });
   globalThis.__tx = banco(true);
-  assert.equal(await registerOrder({}, "abc", true), 3);
+  let jaGravado = 0;
+  assert.equal(await registerOrder({}, "abc", () => { jaGravado++; }), 3);
+  assert.equal(jaGravado, 1, "o painel fica sabendo que a tentativa anterior tinha gravado");
   assert.equal(gravados.length, 0);
   globalThis.__tx = banco(false);
-  assert.equal(await registerOrder({}, "abc", true), 7);
+  assert.equal(await registerOrder({}, "abc", () => { jaGravado++; }), 7);
+  assert.equal(jaGravado, 1);
   assert.equal(gravados.length, 2);
   globalThis.__tx = undefined;
 }
@@ -142,3 +145,9 @@ const { parseOrderNotes } = await load("src/admin/receiptLayout.ts");
 assert.deepEqual(parseOrderNotes("PEDIDO MANUAL (balcão) | Talher: Hashi | sem cebola"), { madeBy: "balcão", cutlery: "Hashi", adapter: false, obs: "sem cebola" });
 assert.equal(parseOrderNotes("Talher: colocar 3 a mais").obs, "Talher: colocar 3 a mais");
 console.log("observacao ok");
+
+// --- planilha: telefone com +55 continua como foi digitado
+const comMais = ordersToCsv([{ id: "b", data: { orderNumber: 2, customerName: "+1+1", customerPhone: "+55 66 99999-9999", items: [] } }]);
+assert.ok(comMais.includes(";+55 66 99999-9999;"), comMais);
+assert.ok(comMais.includes("'+1+1"), comMais);
+console.log("telefone ok");

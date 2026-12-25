@@ -23,7 +23,7 @@ function statusOf(ingredient: Ingredient): Status | null {
 
 function PurchaseHistoryRow({ purchase, unit, onEdit, onDelete }: { purchase: IngredientPurchase; unit: IngredientUnit; onEdit: (newQuantity: number, newTotalCost: number) => Promise<void>; onDelete: () => Promise<void> }) {
   const [editing, setEditing] = useState(false);
-  const [quantityDraft, setQuantityDraft] = useState(toDraft(purchase.quantity));
+  const [quantityDraft, setQuantityDraft] = useState(String(purchase.quantity).replace(".", ","));
   const [totalCostDraft, setTotalCostDraft] = useState(toDraft(purchase.totalCost));
   const [saving, setSaving] = useState(false);
   const inputClass = "w-24 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 outline-none focus:border-sky-500";
